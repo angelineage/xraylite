@@ -1,1 +1,1 @@
-926be6e768fe845645ff7b202a16212aba679425b60015f12dd78d8aa9ef9ba6  shadowsocks.tar.gz
+c213bd9266ac4dd481a6c00e3985455c  xraylite.tar.gz

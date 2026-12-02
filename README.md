@@ -1,4 +1,4 @@
-# Xray-only 科学上网插件 for koolshare Merlin 380 ARM
+# XrayLite 0.0.1 — 轻量 Xray 插件 for koolshare Merlin 380 ARM
 
 基于 fancyss_arm380 精简重构：**仅保留 Xray 内核**，移除 SS / SSR / KoolGame / NaiveProxy / Hysteria2 / AnyTLS / haproxy 负载均衡等全部非 Xray 组件。
 
@@ -19,6 +19,6 @@ SS/SSR 原生内核及其插件、Shadowsocks 2022 节点入口、KoolGame 专�
 
 ## 安装
 
-离线安装包位于 `380_armv5_packge/latest/shadowsocks.tar.gz`，仅适用于 koolshare 梅林 380（内核 2.6.36.4、armv7）平台。在软件中心选择离线安装即可。
+离线安装包位于 `380_armv5_packge/latest/xraylite.tar.gz`（源码目录 `xraylite/`），仅适用于 koolshare 梅林 380（内核 2.6.36.4、armv7）平台。在软件中心选择离线安装即可。从旧版 shadowsocks 升级时，节点、订阅、模式、ACL 配置会自动迁移到 `xraylite_*` 命名空间。
 
 支持机型：RT-AC56U / AC68U / AC66U-B1 / AC1900P / AC87U / AC88U / AC3100 / AC3200 / AC5300；Netgear R6300V2 / R6400 / R6900 / R7000 / R8000 / R8500；Linksys EA6200~EA6900；华为 WS880。

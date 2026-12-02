@@ -1,0 +1,155 @@
+#!/bin/sh
+
+# xraylite script for AM380 merlin firmware
+# by sadog (sadoneli@gmail.com) from koolshare.cn
+
+eval `dbus export xraylite`
+source /koolshare/scripts/base.sh
+source helper.sh
+alias echo_date='echo 【$(TZ=UTC-8 date -R +%Y年%m月%d日\ %X)】:'
+
+get_mode_name() {
+	case "$1" in
+		1)
+			echo "【gfwlist模式】"
+		;;
+		2)
+			echo "【大陆白名单模式】"
+		;;
+		3)
+			echo "【游戏模式】"
+		;;
+		5)
+			echo "【全局模式】"
+		;;
+	esac
+}
+
+get_dns_name() {
+	case "$1" in
+		6) echo "纯 DoH" ;;
+		10) echo "ChinaDNS-NG + DoH" ;;
+		*) echo "旧方案，待启动迁移" ;;
+	esac
+}
+
+get_action_chain() {
+	case "$1" in
+		0)
+			echo "RETURN"
+		;;
+		1)
+			echo "XRAYLITE_GFW"
+		;;
+		2)
+			echo "XRAYLITE_CHN"
+		;;
+		3)
+			echo "XRAYLITE_GAM"
+		;;
+		5)
+			echo "XRAYLITE_GLO"
+		;;
+		6)
+			echo "XRAYLITE_HOM"
+		;;
+	esac
+}
+
+echo_version(){
+	echo_date
+	SOFVERSION=`cat /koolshare/xraylite/version`
+	##---------------------------xray-----------------------
+	if [ -z "$xraylite_basic_xray_version" ];then
+		xraylite_basic_xray_version_tmp=`/koolshare/bin/xray -version 2>/dev/null | head -n 1 | cut -d " " -f2`
+		if [ -n "$xraylite_basic_xray_version_tmp" ];then
+			xraylite_basic_xray_version="$xraylite_basic_xray_version_tmp"
+			dbus set xraylite_basic_xray_version="$xraylite_basic_xray_version_tmp"
+		else
+			xraylite_basic_xray_version="null"
+		fi
+	fi
+
+
+
+	echo ① 程序版本（插件版本：$SOFVERSION）：
+	echo -----------------------------------------------------------
+	echo "程序			版本		备注"
+	/koolshare/bin/chinadns-ng -V 2>/dev/null | head -n 1
+	echo "xray			$xraylite_basic_xray_version	(唯一内核)"	
+	echo -----------------------------------------------------------
+}
+
+check_status(){
+	#echo
+	CHINADNSNG=`pidof chinadns-ng`
+	XRAY=`pidof xray`
+	HDP=`pidof https_dns_proxy`
+	DMQ=`pidof dnsmasq`
+	game_on=`dbus list xraylite_acl_mode|cut -d "=" -f 2 | grep 3`
+
+	echo_version
+	echo
+	echo ② 检测当前相关进程工作状态：（Xray内核, 模式$(get_mode_name $xraylite_basic_mode), 国外DNS方案：$(get_dns_name $xraylite_foreign_dns)）
+	echo -----------------------------------------------------------
+	echo "程序		状态	PID"
+	[ -n "$XRAY" ] && echo "xray		工作中	pid：$XRAY" || echo "xray		未运行"
+
+	[ -n "$HDP" ] && echo "https_dns_proxy	工作中	pid：$HDP" || echo "https_dns_proxy	未运行"
+	if [ "$xraylite_foreign_dns" != "6" ]; then
+		[ -n "$CHINADNSNG" ] && echo "ChinaDNS-NG	工作中	pid：$CHINADNSNG" || echo "ChinaDNS-NG	未运行"
+	fi
+	[ -n "$DMQ" ] && echo "dnsmasq		工作中	pid：$DMQ" || echo "dnsmasq	未运行"
+
+	echo -----------------------------------------------------------
+	echo
+	echo
+	echo ③ 检测iptbales工作状态：
+	echo ----------------------------------------------------- nat表 PREROUTING 链 --------------------------------------------------------
+	iptables -nvL PREROUTING -t nat
+	echo
+	echo ----------------------------------------------------- nat表 OUTPUT 链 ------------------------------------------------------------
+	iptables -nvL OUTPUT -t nat
+	echo
+	echo ----------------------------------------------------- nat表 XRAYLITE 链 --------------------------------------------------------
+	iptables -nvL XRAYLITE -t nat
+	echo
+	echo ----------------------------------------------------- nat表 XRAYLITE_EXT 链 --------------------------------------------------------
+	iptables -nvL XRAYLITE_EXT -t nat
+	echo
+	echo ----------------------------------------------------- nat表 XRAYLITE_GFW 链 ----------------------------------------------------
+	iptables -nvL XRAYLITE_GFW -t nat
+	echo
+	echo ----------------------------------------------------- nat表 XRAYLITE_CHN 链 -----------------------------------------------------
+	iptables -nvL XRAYLITE_CHN -t nat
+	echo
+	echo ----------------------------------------------------- nat表 XRAYLITE_GAM 链 -----------------------------------------------------
+	iptables -nvL XRAYLITE_GAM -t nat
+	echo
+	echo ----------------------------------------------------- nat表 XRAYLITE_GLO 链 -----------------------------------------------------
+	iptables -nvL XRAYLITE_GLO -t nat
+	echo
+	echo ----------------------------------------------------- nat表 XRAYLITE_HOM 链 -----------------------------------------------------
+	iptables -nvL XRAYLITE_HOM -t nat
+	echo -----------------------------------------------------------------------------------------------------------------------------------
+	echo
+	[ -n "$game_on" ] || [ "$xraylite_basic_mode" == "3" ] || [ "$xraylite_basic_udp_sync" == "1" ] && echo ------------------------------------------------------ mangle表 PREROUTING 链 -------------------------------------------------------
+	[ -n "$game_on" ] || [ "$xraylite_basic_mode" == "3" ] || [ "$xraylite_basic_udp_sync" == "1" ] && iptables -nvL PREROUTING -t mangle
+	[ -n "$game_on" ] || [ "$xraylite_basic_mode" == "3" ] || [ "$xraylite_basic_udp_sync" == "1" ] && echo
+	[ -n "$game_on" ] || [ "$xraylite_basic_mode" == "3" ] || [ "$xraylite_basic_udp_sync" == "1" ] && echo ------------------------------------------------------ mangle表 XRAYLITE 链 -------------------------------------------------------
+	[ -n "$game_on" ] || [ "$xraylite_basic_mode" == "3" ] || [ "$xraylite_basic_udp_sync" == "1" ] && iptables -nvL XRAYLITE -t mangle
+	[ -n "$game_on" ] || [ "$xraylite_basic_mode" == "3" ] || [ "$xraylite_basic_udp_sync" == "1" ] && echo
+	[ -n "$game_on" ] || [ "$xraylite_basic_mode" == "3" ] || [ "$xraylite_basic_udp_sync" == "1" ] && echo ------------------------------------------------------ mangle表 $(get_action_chain $xraylite_basic_mode) 链 -------------------------------------------------------
+	[ -n "$game_on" ] || [ "$xraylite_basic_mode" == "3" ] || [ "$xraylite_basic_udp_sync" == "1" ] && iptables -nvL $(get_action_chain $xraylite_basic_mode) -t mangle
+	echo -----------------------------------------------------------------------------------------------------------------------------------
+	echo
+}
+
+if [ "$xraylite_basic_enable" == "1" ];then
+	echo "" > /tmp/xraylite_proc_status.log 2>&1
+	check_status >> /tmp/xraylite_proc_status.log 2>&1
+else
+	echo 插件尚未启用！> /tmp/xraylite_proc_status.log 2>&1
+fi
+echo XU6J03M6 >> /tmp/xraylite_proc_status.log
+ln -sfn /tmp/xraylite_proc_status.log /koolshare/res/xraylite_proc_status.htm

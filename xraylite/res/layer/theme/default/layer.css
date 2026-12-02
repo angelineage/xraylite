@@ -1,0 +1,18 @@
+.layui-layer{position:fixed;box-sizing:border-box;background:#fff;border-radius:3px;box-shadow:0 2px 12px rgba(0,0,0,.35);font-family:Helvetica,Arial,"Microsoft YaHei",sans-serif;font-size:14px;color:#333;z-index:19891014}
+.layui-layer-title{height:42px;line-height:42px;padding:0 84px 0 18px;border-bottom:1px solid #eee;background:#f8f8f8;color:#333;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border-radius:3px 3px 0 0}
+.layui-layer-setwin{position:absolute;right:14px;top:13px;font-size:0;line-height:normal}
+.layui-layer-setwin a{position:relative;display:inline-block;width:16px;height:16px;margin-left:10px;cursor:pointer;text-decoration:none}
+.layui-layer-setwin a:after{content:"\00d7";display:block;width:16px;height:16px;line-height:15px;text-align:center;font-size:18px;color:#999}
+.layui-layer-setwin a:hover:after{color:#333}
+.layui-layer-content{position:relative;padding:18px;overflow:auto;word-break:break-all;border-radius:0 0 3px 3px}
+.layui-layer-page .layui-layer-content{padding:0}
+.layui-layer-iframe iframe{display:block;width:100%;height:100%;border:0}
+.layui-layer-btn{padding:0 12px 12px;text-align:right;user-select:none}
+.layui-layer-btn a{display:inline-block;height:30px;line-height:30px;margin-left:8px;padding:0 18px;border:1px solid #dedede;background:#fff;color:#333;border-radius:3px;cursor:pointer;text-decoration:none;font-size:13px}
+.layui-layer-btn a:hover{opacity:.9}
+.layui-layer-btn .layui-layer-btn0{border-color:#1e9fff;background:#1e9fff;color:#fff}
+.layui-layer-shade{position:fixed;left:0;top:0;width:100%;height:100%;background:#000}
+.layui-layer-min,.layui-layer-max{position:absolute;right:44px;top:14px;width:16px;height:16px;cursor:pointer;opacity:.55}
+.layui-layer-max{right:74px}
+.layui-layer-max:after{content:"\25a1";font-size:13px;line-height:16px;color:#666;display:block;text-align:center}
+.layui-layer-min:after{content:"\2013";font-size:14px;line-height:16px;color:#666;display:block;text-align:center}
