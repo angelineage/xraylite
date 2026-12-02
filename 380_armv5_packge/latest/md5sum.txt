@@ -1,1 +1,1 @@
-30d81a52671c6104f495a73f7194b19f  xraylite.tar.gz
+2b7cb8670b871d351fd745f34572ed03  xraylite.tar.gz

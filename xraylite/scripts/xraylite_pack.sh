@@ -33,7 +33,7 @@ mkdir -p "$stage"
 cp "$root/scripts/xraylite_install.sh" "$stage/install.sh"
 cp "$root/scripts/uninstall_xraylite.sh" "$stage/uninstall.sh"
 copy_group bin chinadns-ng https_dns_proxy jq xlbox xray
-copy_group scripts xraylite_conf_remove.sh xraylite_conf_restore.sh xraylite_start.sh xraylite_online_update.sh xraylite_proc_status.sh xraylite_reboot_job.sh xraylite_rule_update.sh xraylite_update.sh xraylite_v2ray_xray.sh xraylite_webtest.sh xraylite_webtest_remove.sh
+copy_group scripts xraylite_conf_remove.sh xraylite_conf_restore.sh xraylite_start.sh xraylite_online_update.sh xraylite_proc_status.sh xraylite_status.sh xraylite_reboot_job.sh xraylite_rule_update.sh xraylite_update.sh xraylite_v2ray_xray.sh xraylite_webtest.sh xraylite_webtest_remove.sh
 copy_group webs Module_xraylite.asp Module_xraylite_aggregate.asp
 copy_group res icon-xraylite.png xraylite-v1.css xraylite-menu-v1.js
 copy_group res/layer layer.js

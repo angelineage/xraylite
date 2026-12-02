@@ -1452,6 +1452,9 @@ write_cron_job(){
 			echo_date "设置自动更新节点订阅在星期 $xraylite_basic_node_update_day 的 $xraylite_basic_node_update_hr 点。"
 		fi
 	fi
+	sed -i '/xlstatus/d' /var/spool/cron/crontabs/* >/dev/null 2>&1
+	echo_date 添加连通性检测定时任务，每分钟刷新一次首页运行状态.
+	cru a xlstatus "*/1 * * * * /bin/sh /koolshare/scripts/xraylite_status.sh"
 }
 
 kill_cron_job(){
@@ -1462,6 +1465,10 @@ kill_cron_job(){
 	if [ -n "`cru l|grep xlnodeupdate`" ];then
 		echo_date 删除节点定时订阅任务...
 		sed -i '/xlnodeupdate/d' /var/spool/cron/crontabs/* >/dev/null 2>&1
+	fi
+	if [ -n "`cru l|grep xlstatus`" ];then
+		echo_date 删除连通性检测定时任务...
+		sed -i '/xlstatus/d' /var/spool/cron/crontabs/* >/dev/null 2>&1
 	fi
 }
 #--------------------------------------nat part begin------------------------------------------------
@@ -2095,6 +2102,8 @@ apply_ss(){
 	restart_dnsmasq
 	auto_start
 	write_cron_job
+	# 首次连通性检测（后台执行，结果写入 dbus 供首页运行状态显示）
+	sh /koolshare/scripts/xraylite_status.sh >/dev/null 2>&1 &
 	set_xl_reboot_job
 	set_ss_trigger_job
 	# post-start

@@ -1858,17 +1858,17 @@ function get_xl_status_data() {
 			success: function() {
 				if (db_xraylite_basic_enable['xraylite_basic_enable'] == "1") {
 					$.ajax({
-						url: '/xl_status',
-						dataType: "html",
-						success: function(response) {
-							console.log(response)
-							var arr = JSON.parse(response);
-							if (arr[0] == "" || arr[1] == "") {
+						url: "/dbconf?p=xraylite_status",
+						dataType: "script",
+						success: function() {
+							var f = db_xraylite_status["xraylite_status_foreign"];
+							var d = db_xraylite_status["xraylite_status_domestic"];
+							if (!f || !d) {
 								E("xl_state2").innerHTML = "国外连接 - " + "Waiting for first refresh...";
 								E("xl_state3").innerHTML = "国内连接 - " + "Waiting for first refresh...";
 							} else {
-								E("xl_state2").innerHTML = arr[0];
-								E("xl_state3").innerHTML = arr[1];
+								E("xl_state2").innerHTML = "国外连接 - " + f;
+								E("xl_state3").innerHTML = "国内连接 - " + d;
 							}
 						}
 					});
