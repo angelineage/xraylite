@@ -77,13 +77,14 @@ fi
 # 如果dnsmasq是mounted状态，先恢复
 MOUNTED=`mount|grep -o dnsmasq`
 if [ -n "$MOUNTED" ];then
-	echo_date 恢复dnsmasq-fastlookup为原版dnsmasq
+	echo_date 检测到旧版 dnsmasq 替换，恢复固件原版 dnsmasq
 	killall dnsmasq >/dev/null 2>&1
 	umount /usr/sbin/dnsmasq
 	service restart_dnsmasq >/dev/null 2>&1
 fi
 
 echo_date 清理旧文件
+# dnsmasq 已随 fastlookup 功能移除，仅保留在清理列表中以删除旧版残留
 TARGET_BIN="base64_encode chinadns-ng dnsmasq https_dns_proxy jq koolbox resolveip xray"
 rm -rf /koolshare/xraylite/*
 rm -rf /koolshare/scripts/xraylite_*

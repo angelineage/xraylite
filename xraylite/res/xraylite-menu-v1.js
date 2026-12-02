@@ -611,9 +611,6 @@ function openssHint(itemNum) {
 		statusmenu = "</br>此参数在客户端json配置文件的【outbound → settings → vnext → address】位置"
 		_caption = "地址（address）";
 		return showPluginHelp(statusmenu, width, _caption);
-	} else if (itemNum == 105) {
-		statusmenu = "可选用 dnsmasq-fastlookup 加快大规则集的查找。若当前固件不兼容或启用后解析异常，请恢复使用固件自带的 dnsmasq。";
-		_caption = "dnsmasq-fastlookup";
 	} else if (itemNum == 106) {
 		statusmenu = "将匹配规则的局域网客户端普通 DNS 请求重定向到路由器。此选项不重定向 DoH 等加密 DNS 请求。";
 		_caption = "DNS 重定向";

@@ -166,9 +166,9 @@ function pop_help() {
 			content: '<div style="padding: 50px; line-height: 22px; background-color: #393D49; color: #fff; font-weight: 300;">\
 				<b>梅林固件 - XrayLite插件 - ' + db_xraylite["xraylite_basic_version_local"] + '</b><br><br>\
 				<color style="color: red;">本版本仅使用 Xray 内核，支持 VLESS / VMess / Trojan / Trojan-Go，含 XHTTP、Reality、本地聚合与 DNS 分流。</color><br><br>\
-				<a target="_blank" href="https://github.com/angelineage/v2ray_bin"><u>本插件</u></a>是基于 <a target="_blank" href="https://github.com/XTLS/Xray-core"><u>Xray 内核</u></a> 的轻量 Xray 客户端，支持 VLESS / VMess / Trojan / Trojan-Go。<br>				本插件仅支持Merlin AM380 2.6.36.4内核的固件，请不要用于其它固件安装。<br>\
-				● 服务器一键搭建脚本：<a style="color:#e7bd16" target="_blank" href="https://github.com/angelineage/v2ray_bin"><u> 搭建和优化详细教程</u></a><br>\
-				● 插件安装包下载地址：下载最新版的<a style="color:#e7bd16" target="_blank" href="https://github.com/angelineage/v2ray_bin/releases"><u> xraylite.tar.gz </u></a>安装包, 保存下来的文件名不要有空格<br><br>\
+				<a target="_blank" href="https://github.com/angelineage/xraylite"><u>本插件</u></a>是基于 <a target="_blank" href="https://github.com/XTLS/Xray-core"><u>Xray 内核</u></a> 的轻量 Xray 客户端，支持 VLESS / VMess / Trojan / Trojan-Go。<br>				本插件仅支持Merlin AM380 2.6.36.4内核的固件，请不要用于其它固件安装。<br>\
+				● 服务器一键搭建脚本：<a style="color:#e7bd16" target="_blank" href="https://github.com/angelineage/xraylite"><u> 搭建和优化详细教程</u></a><br>\
+				● 插件安装包下载地址：下载最新版的<a style="color:#e7bd16" target="_blank" href="https://github.com/angelineage/xraylite/releases"><u> xraylite.tar.gz </u></a>安装包, 保存下来的文件名不要有空格<br><br>\
 				我们的征途是星辰大海 ^_^</div>'
 		});
 	});
@@ -258,7 +258,7 @@ function save() {
 	//define dbus object to save
 	var dbus = {};
 	//key define
-	var params_input = ["xraylite_conf_node", "xraylite_basic_mode", "xraylite_basic_server", "xraylite_basic_port", "xraylite_conf_test_node", "xraylite_conf_test_domain", "xraylite_dns_china", "xraylite_dns_china_user", "xraylite_foreign_dns", "xraylite_chinadnsng_cache", "xraylite_chinadnsng_cache_stale", "xraylite_chinadnsng_verdict_cache", "xraylite_chinadnsng_cache_refresh", "xraylite_chinadnsng_timeout", "xraylite_chinadnsng_repeat", "xraylite_chinadnsng_default_tag", "xraylite_doh_preset", "xraylite_doh_primary", "xraylite_basic_rule_update", "xraylite_basic_rule_update_time", "xraylite_basic_online_links_goss", "xraylite_basic_node_update", "xraylite_basic_node_update_day", "xraylite_basic_node_update_hr", "xraylite_base64_links", "xraylite_acl_default_port", "xraylite_online_action", "xraylite_acl_default_mode", "xraylite_basic_v2ray_uuid", "xraylite_basic_v2ray_alterid", "xraylite_basic_v2ray_protocol", "xraylite_basic_v2ray_security", "xraylite_basic_v2ray_network", "xraylite_basic_v2ray_headtype_tcp", "xraylite_basic_v2ray_headtype_kcp", "xraylite_basic_v2ray_network_host", "xraylite_basic_v2ray_serviceName", "xraylite_basic_v2ray_network_path", "xraylite_basic_v2ray_xhttp_mode", "xraylite_basic_v2ray_xhttp_extra", "xraylite_basic_v2ray_network_tlshost", "xraylite_basic_trojan_sni", "xraylite_basic_trojan_binary", "xraylite_basic_trojan_network", "xraylite_basic_fingerprint", "xraylite_basic_v2ray_network_flow", "xraylite_basic_v2ray_network_security", "xraylite_basic_v2ray_mux_concurrency", "xraylite_basic_xray_publicKey", "xraylite_basic_xray_shortId", "xl_reboot_check", "xraylite_basic_week", "xraylite_basic_day", "xraylite_basic_inter_min", "xraylite_basic_inter_hour", "xraylite_basic_inter_day", "xraylite_basic_inter_pre", "xraylite_basic_time_hour", "xraylite_basic_time_min", "xraylite_basic_tri_reboot_time", "xraylite_basic_tri_reboot_policy", "xraylite_basic_dnsmasq_fastlookup", "xraylite_basic_server_resolver", "xraylite_basic_server_resolver_user"];
+	var params_input = ["xraylite_conf_node", "xraylite_basic_mode", "xraylite_basic_server", "xraylite_basic_port", "xraylite_conf_test_node", "xraylite_conf_test_domain", "xraylite_dns_china", "xraylite_dns_china_user", "xraylite_foreign_dns", "xraylite_chinadnsng_cache", "xraylite_chinadnsng_cache_stale", "xraylite_chinadnsng_verdict_cache", "xraylite_chinadnsng_cache_refresh", "xraylite_chinadnsng_timeout", "xraylite_chinadnsng_repeat", "xraylite_chinadnsng_default_tag", "xraylite_doh_preset", "xraylite_doh_primary", "xraylite_basic_rule_update", "xraylite_basic_rule_update_time", "xraylite_basic_online_links_goss", "xraylite_basic_node_update", "xraylite_basic_node_update_day", "xraylite_basic_node_update_hr", "xraylite_base64_links", "xraylite_acl_default_port", "xraylite_online_action", "xraylite_acl_default_mode", "xraylite_basic_v2ray_uuid", "xraylite_basic_v2ray_alterid", "xraylite_basic_v2ray_protocol", "xraylite_basic_v2ray_security", "xraylite_basic_v2ray_network", "xraylite_basic_v2ray_headtype_tcp", "xraylite_basic_v2ray_headtype_kcp", "xraylite_basic_v2ray_network_host", "xraylite_basic_v2ray_serviceName", "xraylite_basic_v2ray_network_path", "xraylite_basic_v2ray_xhttp_mode", "xraylite_basic_v2ray_xhttp_extra", "xraylite_basic_v2ray_network_tlshost", "xraylite_basic_trojan_sni", "xraylite_basic_trojan_binary", "xraylite_basic_trojan_network", "xraylite_basic_fingerprint", "xraylite_basic_v2ray_network_flow", "xraylite_basic_v2ray_network_security", "xraylite_basic_v2ray_mux_concurrency", "xraylite_basic_xray_publicKey", "xraylite_basic_xray_shortId", "xl_reboot_check", "xraylite_basic_week", "xraylite_basic_day", "xraylite_basic_inter_min", "xraylite_basic_inter_hour", "xraylite_basic_inter_day", "xraylite_basic_inter_pre", "xraylite_basic_time_hour", "xraylite_basic_time_min", "xraylite_basic_tri_reboot_time", "xraylite_basic_tri_reboot_policy", "xraylite_basic_server_resolver", "xraylite_basic_server_resolver_user"];
 	var params_check = ["xraylite_basic_enable", "xraylite_basic_gfwlist_update", "xraylite_basic_chnroute_update", "xraylite_basic_cdn_update", "xraylite_basic_v2ray_use_json", "xraylite_basic_v2ray_mux_enable", "xraylite_basic_allowinsecure", "xraylite_basic_fragment", "xraylite_basic_dns_hijack", "xraylite_basic_udp_sync", "xraylite_chinadnsng_noipv6", "xraylite_chinadnsng_chnfirst", "xraylite_chinadnsng_reuseport", "xraylite_chinadnsng_noip", "xraylite_doh_via_proxy", "xraylite_doh_ecs"];
 	var params_base64_a = ["xraylite_dnsmasq", "xraylite_wan_white_ip", "xraylite_wan_white_domain", "xraylite_wan_black_ip", "xraylite_wan_black_domain", "xraylite_online_links"];
 	var params_base64_b = ["xraylite_basic_password", "xraylite_basic_custom"];
@@ -1836,7 +1836,7 @@ function version_show() {
 	var local = (db_xraylite["xraylite_basic_version_local"] || "").replace(/-xray-only$/, "");
 	$("#xl_version_show").html("<a class='hintstyle' href='javascript:void(12);' onclick='openssHint(12)'><i>当前版本：" + (local || "未知") + "</i></a>");
 	$.ajax({
-		url: 'https://raw.githubusercontent.com/angelineage/v2ray_bin/main/380_armv5_packge/latest.txt',
+		url: 'https://raw.githubusercontent.com/angelineage/xraylite/main/380_armv5_packge/latest.txt',
 		type: 'GET',
 		dataType: 'text',
 		success: function(res) {
@@ -2786,7 +2786,7 @@ function set_cron(action) {
 											<img id="return_btn" onclick="reload_Soft_Center();" align="right" style="cursor:pointer;position:absolute;margin-left:-30px;margin-top:-25px;" title="返回软件中心" src="/images/backprev.png" onMouseOver="this.src='/images/backprevclick.png'" onMouseOut="this.src='/images/backprev.png'"></img>
 										</div>
 										<div style="margin-left:5px;margin-top:10px;margin-bottom:10px"><img src="/images/New_ui/export/line_export.png"></div>
-										<div class="SimpleNote" id="head_illustrate"><a target="_blank" href="https://github.com/angelineage/v2ray_bin" ><em><u>本插件</u></em></a>是基于 <a target="_blank" href="https://github.com/XTLS/Xray-core"><em><u>Xray 内核</u></em></a> 的精简版XrayLite工具，支持 VLESS / VMess / Trojan / Trojan-Go，含 XHTTP、Reality 与本地聚合。</div>
+										<div class="SimpleNote" id="head_illustrate"><a target="_blank" href="https://github.com/angelineage/xraylite" ><em><u>本插件</u></em></a>是基于 <a target="_blank" href="https://github.com/XTLS/Xray-core"><em><u>Xray 内核</u></em></a> 的精简版XrayLite工具，支持 VLESS / VMess / Trojan / Trojan-Go，含 XHTTP、Reality 与本地聚合。</div>
 										<div style="margin-top: 0px;text-align: center;font-size: 18px;margin-bottom: 0px;" class="formfontdesc" id="cmdDesc"></div>
 										<!-- this is the popup area for status -->
 										<div id="detail_status"  class="content_status" style="box-shadow: 3px 3px 10px #000;margin-top: 0px;display: none;">
@@ -4206,17 +4206,6 @@ taobao.com
 															<option	value="2">dnsmasq</option>
 														</select>
 														<a type="button" class="xl_btn" style="cursor:pointer" onclick="set_cron(2)">保存设置</a>
-													</td>
-												</tr>
-												<tr>
-													<th>替换为dnsmasq-fastlookup&nbsp;&nbsp;<a class="hintstyle" href="javascript:void(0);" onclick="openssHint(105)"><font color="#ffcc00"><u>[说明]</u></font></a></th>
-													<td>
-														<select	id="xraylite_basic_dnsmasq_fastlookup" name="xraylite_basic_dnsmasq_fastlookup" style="margin:0px 0px 0px 2px;" class="input_option" onchange="update_visibility();">
-															<option	value="0" selected>【0】不替换</option>
-															<option	value="1">【1】插件开启后替换，插件关闭后恢复原版dnsmasq</option>
-															<option	value="2">【2】在用到cdn.conf时替换，插件关闭后恢复原版dnsmasq</option>
-															<option	value="3">【3】插件开启后替换，插件关闭后保持替换，不恢复原版dnsmasq</option>
-														</select>
 													</td>
 												</tr>
 											</table>

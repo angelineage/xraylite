@@ -1,7 +1,7 @@
 #!/bin/sh
 
 . /koolshare/scripts/base.sh
-main_url="https://raw.githubusercontent.com/angelineage/v2ray_bin/main/380_armv5_packge"
+main_url="https://raw.githubusercontent.com/angelineage/xraylite/main/380_armv5_packge"
 
 fetch() {
 	if [ "$via_proxy" = 1 ]; then

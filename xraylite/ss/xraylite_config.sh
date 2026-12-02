@@ -540,7 +540,6 @@ create_dnsmasq_conf(){
 			else
 				echo_date 自动判断dns解析使用国外优先模式...
 				echo_date 国外解析方案【$(get_dns_name $xraylite_foreign_dns)】，需要加载cdn.conf提供国内cdn...
-				echo_date 建议将系统dnsmasq替换为dnsmasq-fastlookup，以减轻路由cpu消耗...
 				echo_date 生成cdn加速列表到/tmp/xlcdn.conf，加速用的dns：$CDN
 				echo "#for china site CDN acclerate" >>/tmp/xlcdn.conf
 				cat /koolshare/xraylite/rules/cdn.txt | sed "s/^/server=&\/./g" | sed "s/$/\/&$CDN#$DNSC_PORT/g" | sort | awk '{if ($0!=line) print;line=$0}' >>/tmp/xlcdn.conf
@@ -2042,73 +2041,6 @@ detect(){
 	fi
 }
 
-mount_dnsmasq(){
-	killall dnsmasq >/dev/null 2>&1
-	mount --bind /koolshare/bin/dnsmasq /usr/sbin/dnsmasq
-	#service restart_dnsmasq >/dev/null 2>&
-}
-
-umount_dnsmasq(){
-	killall dnsmasq >/dev/null 2>&1
-	umount /usr/sbin/dnsmasq
-}
-
-
-mount_dnsmasq_now(){
-	MOUNTED=`mount|grep -o dnsmasq`
-	case $xraylite_basic_dnsmasq_fastlookup in
-	0)
-		if [ -n "$MOUNTED" ];then
-			echo_date "【dnsmasq替换】：从dnsmasq-fastlookup切换为原版dnsmasq"
-			umount_dnsmasq
-		fi
-		;;
-	1|3)
-		if [ -n "$MOUNTED" ];then
-			echo_date "【dnsmasq替换】：dnsmasq-fastlookup已经替换过了！"
-		else
-			echo_date "【dnsmasq替换】：用dnsmasq-fastlookup替换原版dnsmasq！"
-			mount_dnsmasq
-		fi
-		;;
-	2)
-		if [ -L "/jffs/configs/dnsmasq.d/cdn.conf" ];then
-			if [ -z "$MOUNTED" ];then
-				echo_date "【dnsmasq替换】：检测到cdn.conf，用dnsmasq-fastlookup替换原版dnsmasq！"
-				mount_dnsmasq
-			fi
-		else
-			if [ -n "$MOUNTED" ];then
-				echo_date "【dnsmasq替换】：没有检测到cdn.conf，从dnsmasq-fastlookup切换为原版dnsmasq"
-				umount_dnsmasq
-			else
-				echo_date "【dnsmasq替换】：没有检测到cdn.conf，不替换dnsmasq-fastlookup"
-			fi
-		fi
-		;;
-	esac
-}
-
-umount_dnsmasq_now(){
-	MOUNTED=`mount|grep -o dnsmasq`
-	case $xraylite_basic_dnsmasq_fastlookup in
-	0|1|2)
-		if [ -n "$MOUNTED" ];then
-			echo_date "【dnsmasq替换】：从dnsmasq-fastlookup切换为原版dnsmasq"
-			umount_dnsmasq
-		fi
-		;;
-	3)
-		if [ -n "$MOUNTED" ];then
-			echo_date "【dnsmasq替换】：dnsmasq-fastlookup已经替换过了，插件关闭后保持替换！"
-		else
-			echo_date "【dnsmasq替换】：用dnsmasq-fastlookup替换原版dnsmasq！且插件关闭后保持替换！"
-			mount_dnsmasq
-		fi
-		;;
-	esac
-}
-
 disable_ss(){
 	echo_date ======================= 梅林固件 - 【XrayLite】 ========================
 	echo_date
@@ -2120,7 +2052,6 @@ disable_ss(){
 	remove_ss_trigger_job
 	remove_xl_reboot_job
 	restore_conf
-	umount_dnsmasq_now
 	restart_dnsmasq
 	flush_nat
 	kill_cron_job
@@ -2169,7 +2100,6 @@ apply_ss(){
 	#===load nat start===
 	load_nat
 	#===load nat end===
-	mount_dnsmasq_now
 	restart_dnsmasq
 	auto_start
 	write_cron_job

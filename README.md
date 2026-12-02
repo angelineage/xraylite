@@ -8,7 +8,7 @@
 * **协议**：VLESS、VMess、Trojan、Trojan-Go（均由 Xray 处理）
 * **传输**：TCP / WebSocket / HTTP/2 / gRPC / **XHTTP**（含 mode、extra）、XTLS Vision、Reality
 * **功能**：Xray 本地聚合（leastPing / roundRobin / random）、多链接订阅、VLESS/VMess/Trojan 订阅导入
-* **DNS**：ChinaDNS-NG + DoH（默认）或纯 DoH；保留 dnsmasq 域名分流与可选的 dnsmasq-fastlookup。
+* **DNS**：ChinaDNS-NG + DoH（默认）或纯 DoH；保留 dnsmasq 域名分流。
 * **分流**：gfwlist / chnroute / 大陆白名单 / 全局 / 回国模式、访问控制、DNS 劫持
 
 ## 已移除

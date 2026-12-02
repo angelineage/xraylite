@@ -16,7 +16,7 @@ get_bin_version() {
 
 V2RAY_CONFIG_FILE="/koolshare/xraylite/v2ray.json"
 
-url_main="https://raw.githubusercontent.com/angelineage/v2ray_bin/main/380_armv5/$core_bin"
+url_main="https://raw.githubusercontent.com/angelineage/xraylite/main/380_armv5/$core_bin"
 url_back=""
 socksopen_b=`netstat -nlp|grep -w 23456|grep -E "xray"`
 if [ -n "$socksopen_b" ] && [ "$xraylite_basic_online_links_goss" == "1" ];then
