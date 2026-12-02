@@ -55,7 +55,7 @@ ip_prefix_hex=`nvram get lan_ipaddr | awk -F "." '{printf ("0x%02x", $1)} {print
 [ "$xraylite_basic_mode" == "4" ] && xraylite_basic_mode=3
 game_on=`dbus list xraylite_acl_mode|cut -d "=" -f 2 | grep 3`
 [ -n "$game_on" ] || [ "$xraylite_basic_mode" == "3" ] || [ "$xraylite_basic_udp_sync" == "1" ] && mangle=1
-xraylite_basic_password=`echo $xraylite_basic_password|base64_decode`
+xraylite_basic_password=`echo $xraylite_basic_password|base64 -d`
 
 # slimmed: Xray-only node types
 [ -z "$xraylite_basic_type" ] && {
@@ -213,8 +213,8 @@ resolv_server_ip(){
 				server_ip=`echo $server_ip|grep -E "([0-9]{1,3}[\.]){3}[0-9]{1,3}|:"`
 			else
 				echo_date 节点服务器域名解析失败！
-				echo_date 尝试用resolveip方式解析，DNS：系统
-				server_ip=`resolveip -4 -t 2 $xraylite_basic_server|awk 'NR==1{print}'`
+				echo_date 尝试用系统 DNS 解析（nslookup）
+				server_ip=`nslookup $xraylite_basic_server 2>/dev/null|awk '/^Name:/{n=1} n && /^Address [0-9]+: /{print $3; exit}'`
 				if [ "$?" == "0" ];then
 			    	server_ip=`echo $server_ip|grep -E "([0-9]{1,3}[\.]){3}[0-9]{1,3}|:"`
 				fi
@@ -421,7 +421,7 @@ create_dnsmasq_conf(){
 	# custom dnsmasq settings by user
 	if [ -n "$xraylite_dnsmasq" ];then
 		echo_date 添加自定义dnsmasq设置到/tmp/custom.conf
-		echo "$xraylite_dnsmasq" | base64_decode | sort -u >> /tmp/custom.conf
+		echo "$xraylite_dnsmasq" | base64 -d | sort -u >> /tmp/custom.conf
 	fi
 
 	# 这些地址需要在路由器内部走代理
@@ -446,7 +446,7 @@ create_dnsmasq_conf(){
 	fi
 	
 	# 追加白名单域名，不走代理
-	wanwhitedomain=$(echo $xraylite_wan_white_domain | base64_decode)
+	wanwhitedomain=$(echo $xraylite_wan_white_domain | base64 -d)
 	if [ -n "$xraylite_wan_white_domain" ];then
 		echo_date 应用域名白名单
 		echo "#for white_domain" >> /tmp/wblist.conf
@@ -478,7 +478,7 @@ create_dnsmasq_conf(){
 	fi
 
 	# 追加黑名单域名，走代理
-	wanblackdomain=$(echo $xraylite_wan_black_domain | base64_decode)
+	wanblackdomain=$(echo $xraylite_wan_black_domain | base64 -d)
 	if [ -n "$xraylite_wan_black_domain" ];then
 		echo_date 应用域名黑名单
 		echo "#for black_domain" >>/tmp/wblist.conf
@@ -713,8 +713,8 @@ resolve_node_ip4json(){
 					node_server_ip=`echo $node_server_ip|grep -E "([0-9]{1,3}[\.]){3}[0-9]{1,3}|:"`
 				else
 					echo_date ${node_protocol}服务器域名解析失败！
-					echo_date 尝试用resolveip方式解析，DNS：系统
-					node_server_ip=`resolveip -4 -t 2 $xraylite_basic_server|awk 'NR==1{print}'`
+					echo_date 尝试用系统 DNS 解析（nslookup）
+					node_server_ip=`nslookup $xraylite_basic_server 2>/dev/null|awk '/^Name:/{n=1} n && /^Address [0-9]+: /{print $3; exit}'`
 					if [ "$?" == "0" ];then
 						node_server_ip=`echo $node_server_ip|grep -E "([0-9]{1,3}[\.]){3}[0-9]{1,3}|:"`
 					fi
@@ -1062,7 +1062,7 @@ create_v2ray_json(){
 		echo_date V2Ray配置文件写入成功到"$V2RAY_CONFIG_FILE"
 	elif [ "$xraylite_basic_v2ray_use_json" == "1" ]; then
 		echo_date 使用自定义的v2ray json配置文件...
-		echo "$xraylite_basic_v2ray_json" | base64_decode >"$V2RAY_CONFIG_FILE_TMP"
+		echo "$xraylite_basic_v2ray_json" | base64 -d >"$V2RAY_CONFIG_FILE_TMP"
 		local TEMPLATE="{
 								\"log\": {
 									\"access\": \"/dev/null\",
@@ -1593,7 +1593,7 @@ add_white_black_ip(){
 	fi
 	
 	if [ -n "$xraylite_wan_black_ip" ];then
-		xraylite_wan_black_ip=`dbus get xraylite_wan_black_ip|base64_decode|sed '/\#/d'`
+		xraylite_wan_black_ip=`dbus get xraylite_wan_black_ip|base64 -d|sed '/\#/d'`
 		echo_date 应用IP/CIDR黑名单
 		for ip in $xraylite_wan_black_ip
 		do
@@ -1612,7 +1612,7 @@ add_white_black_ip(){
 	done
 	
 	if [ -n "$xraylite_wan_white_ip" ];then
-		xraylite_wan_white_ip=`echo $xraylite_wan_white_ip|base64_decode|sed '/\#/d'`
+		xraylite_wan_white_ip=`echo $xraylite_wan_white_ip|base64 -d|sed '/\#/d'`
 		echo_date 应用IP/CIDR白名单
 		for ip in $xraylite_wan_white_ip
 		do
@@ -1941,7 +1941,7 @@ set_xl_reboot_job(){
 			cru	a xl_reboot	${xraylite_basic_time_min} ${xraylite_basic_time_hour}"	*/"${xraylite_basic_inter_day} " * * /koolshare/xraylite/xraylite_config.sh restart"
 		fi
 	elif [[	"${xl_reboot_check}" ==	"5"	]];	then
-		check_custom_time=`dbus	get	xraylite_basic_custom	| base64_decode`
+		check_custom_time=`dbus	get	xraylite_basic_custom	| base64 -d`
 		echo_date 设置每天${check_custom_time}时的${xraylite_basic_time_min}分重启插件...
 		cru	a xl_reboot	${xraylite_basic_time_min} ${check_custom_time}" * * * /koolshare/xraylite/xraylite_config.sh restart"
 	else

@@ -271,9 +271,9 @@ get_vmess_config(){
 	fi
 
 	#把全部服务器节点编码后写入文件 /usr/share/xraylite/serverconfig/all_onlineservers
-	[ -n "$v2ray_group" ] && group_base64=`echo $v2ray_group | base64_encode | sed 's/ -//g'`
-	[ -n "$v2ray_add" ] && server_base64=`echo "$v2ray_add" | base64_encode | sed 's/ -//g'`	
-	[ -n "$v2ray_ps" ] && remarks_base64=`echo "$v2ray_ps" | base64_encode | sed 's/ -//g'`
+	[ -n "$v2ray_group" ] && group_base64=`echo $v2ray_group | base64 | tr -d '\n' | sed 's/ -//g'`
+	[ -n "$v2ray_add" ] && server_base64=`echo "$v2ray_add" | base64 | tr -d '\n' | sed 's/ -//g'`	
+	[ -n "$v2ray_ps" ] && remarks_base64=`echo "$v2ray_ps" | base64 | tr -d '\n' | sed 's/ -//g'`
 
 	[ -n "$node_regexp" ] && incNY=`echo "$v2ray_ps" "$v2ray_add"  | sed -n "$node_regexp"` || incNY="Y"
 	[ -n "$incNY" ] && [ -n "$v2ray_group" ] && [ -n "$v2ray_add" ] && echo $server_base64 $group_base64 $remarks_base64 >> /tmp/all_onlineservers
@@ -424,16 +424,16 @@ get_trojan_config(){
 	server=$(echo "$decode_link" |awk -F':' '{print $1}'|awk -F'@' '{print $2}')
 	server_port=$(echo "$decode_link" |awk -F':' '{print $2}' | awk -F'?' '{print $1}')
 	password=$(echo "$decode_link" |awk -F':' '{print $1}'|awk -F'@' '{print $1}')
-	password=`echo $password|base64_encode`
+	password=`echo $password|base64|tr -d '\n'`
 	#20201024+++
 	sni=$(echo "$decode_link" | tr '?#&' '\n' | grep 'sni=' | awk -F'=' '{print $2}')
 	peer=$(echo "$decode_link" | tr '?#&' '\n' | grep 'peer=' | awk -F'=' '{print $2}')
 	v2ray_net=0
 	binary="Trojan"
 
-	[ -n "$group" ] && group_base64=`echo $group | base64_encode | sed 's/ -//g'`
-	[ -n "$server" ] && server_base64=`echo $server | base64_encode | sed 's/ -//g'`
-	[ -n "$remarks" ] && remarks_base64=`echo $remarks | base64_encode | sed 's/ -//g'`
+	[ -n "$group" ] && group_base64=`echo $group | base64 | tr -d '\n' | sed 's/ -//g'`
+	[ -n "$server" ] && server_base64=`echo $server | base64 | tr -d '\n' | sed 's/ -//g'`
+	[ -n "$remarks" ] && remarks_base64=`echo $remarks | base64 | tr -d '\n' | sed 's/ -//g'`
 
 	[ -n "$node_regexp" ] && incNY=`echo $remarks $server  | sed -n "$node_regexp"` || incNY="Y"
 
@@ -544,9 +544,9 @@ get_vless_config(){
 	v2ray_xhttp_mode=$(echo "$decode_link" | tr '?&#' '\n' | grep '^mode=' | sed 's/^mode=//')
 	v2ray_xhttp_extra=$(echo "$decode_link" | tr '?&#' '\n' | grep '^extra=' | sed 's/^extra=//' | url_decode)
 	#把全部服务器节点编码后写入文件 /usr/share/xraylite/serverconfig/all_onlineservers
-	[ -n "$vless_group" ] && group_base64=`echo $vless_group | base64_encode | sed 's/ -//g'`
-	[ -n "$v2ray_add" ] && server_base64=`echo $v2ray_add | base64_encode | sed 's/ -//g'`	
-	[ -n "$v2ray_ps" ] && remarks_base64=`echo $v2ray_ps | base64_encode | sed 's/ -//g'`	
+	[ -n "$vless_group" ] && group_base64=`echo $vless_group | base64 | tr -d '\n' | sed 's/ -//g'`
+	[ -n "$v2ray_add" ] && server_base64=`echo $v2ray_add | base64 | tr -d '\n' | sed 's/ -//g'`	
+	[ -n "$v2ray_ps" ] && remarks_base64=`echo $v2ray_ps | base64 | tr -d '\n' | sed 's/ -//g'`	
 
 	[ -n "$node_regexp" ] && incNY=`echo $v2ray_ps $v2ray_add  | sed -n "$node_regexp"` || incNY="Y"
 	[ -n "$incNY" ] && [ -n "$vless_group" ] && [ -n "$v2ray_add" ] && echo $server_base64 $group_base64 $remarks_base64 >> /tmp/all_onlineservers
@@ -701,7 +701,7 @@ update_vless_config(){
 
 del_none_exist(){
 # "删除订阅服务器已经不存在的节点"
-	#[ -n "$group" ] && group_base64=`echo $group | base64_encode | sed 's/ -//g'`
+	#[ -n "$group" ] && group_base64=`echo $group | base64 | tr -d '\n' | sed 's/ -//g'`
 	for localserver in $(</tmp/all_localservers  grep $group_base64 |awk '{print $1,$4}')
 	do
 		if [ "`</tmp/all_onlineservers  awk '{print $1,$3}' | grep -c "$localserver"`" -eq "0" ];then
@@ -1011,20 +1011,20 @@ start_update(){
 		for LOCAL_NODE in $LOCAL_NODES
 		do
 			# write: server group nu
-			echo `dbus get xraylite_conf_server_$LOCAL_NODE|base64_encode` `dbus get xraylite_conf_group_$LOCAL_NODE|base64_encode`| eval echo `sed 's/$/ $LOCAL_NODE/g'` `dbus get xraylite_conf_name_$LOCAL_NODE|base64_encode`>> /tmp/all_localservers
+			echo `dbus get xraylite_conf_server_$LOCAL_NODE|base64|tr -d '\n'` `dbus get xraylite_conf_group_$LOCAL_NODE|base64|tr -d '\n'`| eval echo `sed 's/$/ $LOCAL_NODE/g'` `dbus get xraylite_conf_name_$LOCAL_NODE|base64|tr -d '\n'`>> /tmp/all_localservers
 		done
 	else
 		touch /tmp/all_localservers
 	fi
 	
 	url_count=0
-	online_url_nu=`dbus get xraylite_online_links|base64_decode|sed -e 's/$/\n/' -e '/^$/d'|wc -l`
+	online_url_nu=`dbus get xraylite_online_links|base64 -d|sed -e 's/$/\n/' -e '/^$/d'|wc -l`
 	#echo_date online_url_nu $online_url_nu
 	until [ "$url_count" == "$online_url_nu" ]
 	do
 		url_count=$((url_count+1))
 
-		url=`dbus get xraylite_online_links|base64_decode|awk '{print $1}'|sed -n "$url_count p"|sed '/^#/d'`
+		url=`dbus get xraylite_online_links|base64 -d|awk '{print $1}'|sed -n "$url_count p"|sed '/^#/d'`
 		[ -z "$url" ] && continue
 		echo_date "==================================================================="
 		echo_date "				服务器订阅程序(Shell by stones & sadog)"
@@ -1287,7 +1287,7 @@ case $xraylite_online_action in
 	set_lock
 	detect
 	local_groups=`dbus list xraylite_conf_|grep group|cut -d "=" -f2|sort -u|wc -l`
-	online_group=`dbus get xraylite_online_links|base64_decode|sed -e 's/$/\n/' -e '/^$/d'|wc -l`
+	online_group=`dbus get xraylite_online_links|base64 -d|sed -e 's/$/\n/' -e '/^$/d'|wc -l`
 	echo_date "保存订阅节点成功，现共有 $online_group 组订阅来源，当前节点列表内已经订阅了 $local_groups 组..."
 	change_cru
 	unset_lock

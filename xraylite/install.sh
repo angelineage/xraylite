@@ -84,8 +84,8 @@ if [ -n "$MOUNTED" ];then
 fi
 
 echo_date 清理旧文件
-# dnsmasq 已随 fastlookup 功能移除，仅保留在清理列表中以删除旧版残留
-TARGET_BIN="base64_encode chinadns-ng dnsmasq https_dns_proxy jq koolbox resolveip xray"
+# dnsmasq / koolbox / base64_encode / resolveip 已被取代，仅保留在清理列表中以删除旧版残留
+TARGET_BIN="base64_encode chinadns-ng dnsmasq https_dns_proxy jq koolbox resolveip xlbox xray"
 rm -rf /koolshare/xraylite/*
 rm -rf /koolshare/scripts/xraylite_*
 rm -rf /koolshare/webs/Module_xraylite*
@@ -133,16 +133,16 @@ if [ -n "`ls /tmp/xraylite_backup/P*.sh 2>/dev/null`" ];then
 	find /tmp/xraylite_backup -name "P*.sh" | xargs -i mv {} -f /koolshare/xraylite/postscripts
 fi
 
-echo_date 创建一些二进制文件的软链接！
-for name in base64 shuf netstat base64_decode; do
+echo_date 创建 xlbox 的软链接（base64 / shuf / netstat）！
+for name in base64 shuf netstat; do
 	link="/koolshare/bin/$name"
-	[ ! -e "$link" ] && [ ! -L "$link" ] || continue
-	case "$name" in
-		base64_decode) target=/koolshare/bin/base64_encode ;;
-		*) target=/koolshare/bin/koolbox ;;
-	esac
-	ln -s "$target" "$link"
+	# 旧版可能指向 koolbox，强制重建
+	[ -L "$link" ] && rm -f "$link"
+	[ -e "$link" ] && continue
+	ln -s /koolshare/bin/xlbox "$link"
 done
+# 旧版 base64_decode 软链（指向已移除的 base64_encode）一并清掉
+[ -L /koolshare/bin/base64_decode ] && [ "`readlink /koolshare/bin/base64_decode`" = "/koolshare/bin/base64_encode" ] && rm -f /koolshare/bin/base64_decode
 
 echo_date 设置一些默认值
 [ -z "$xraylite_dns_china" ] && dbus set xraylite_dns_china=11

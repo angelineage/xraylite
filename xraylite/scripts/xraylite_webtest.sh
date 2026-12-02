@@ -247,7 +247,7 @@ create_v2ray_json(){
 	if [ "$use_json" = "1" ]; then
 		echo_date "webtest: 使用自定义 JSON 节点..."
 
-		local RAW_JSON=$(eval echo \$xraylite_conf_v2ray_json_$nu | base64_decode)
+		local RAW_JSON=$(eval echo \$xraylite_conf_v2ray_json_$nu | base64 -d)
 		echo "$RAW_JSON" > /tmp/tmp_user.json
 
 		# 兼容 outbound / outbounds
@@ -771,7 +771,7 @@ create_trojango_json(){
 start_webtest(){
 	array1=`dbus get xraylite_conf_server_$nu`
 	array2=`dbus get xraylite_conf_port_$nu`
-	array3=`dbus get xraylite_conf_password_$nu|base64_decode`
+	array3=`dbus get xraylite_conf_password_$nu|base64 -d`
 	array12=`dbus get xraylite_conf_type_$nu`
 	array13=`dbus get xraylite_conf_v2ray_protocol_$nu`
 	array14=`dbus get xraylite_conf_trojan_binary_$nu`

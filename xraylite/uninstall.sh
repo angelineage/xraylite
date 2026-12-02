@@ -17,8 +17,8 @@ if [ -n "$MOUNTED" ];then
 	umount /usr/sbin/dnsmasq
 	service restart_dnsmasq >/dev/null 2>&1
 fi
-# dnsmasq 已随 fastlookup 功能移除，保留在此以清理旧版残留
-TARGET_BIN="base64_encode chinadns-ng dnsmasq https_dns_proxy jq koolbox resolveip xray"
+# dnsmasq / koolbox / base64_encode / resolveip 为旧版残留，保留在此以清理
+TARGET_BIN="base64_encode chinadns-ng dnsmasq https_dns_proxy jq koolbox resolveip xlbox xray"
 
 rm -rf /koolshare/xraylite/* /koolshare/ss/*
 rm -rf /koolshare/scripts/xraylite_* /koolshare/scripts/ss_*
@@ -29,6 +29,8 @@ for name in base64 shuf netstat base64_decode; do
 	link="/koolshare/bin/$name"
 	[ -L "$link" ] || continue
 	case "$name:$(readlink "$link")" in
+		base64:/koolshare/bin/xlbox|shuf:/koolshare/bin/xlbox|netstat:/koolshare/bin/xlbox)
+			rm -f "$link" ;;
 		base64:/koolshare/bin/koolbox|shuf:/koolshare/bin/koolbox|netstat:/koolshare/bin/koolbox|base64_decode:/koolshare/bin/base64_encode)
 			rm -f "$link" ;;
 	esac

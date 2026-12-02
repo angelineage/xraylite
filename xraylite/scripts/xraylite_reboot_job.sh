@@ -40,7 +40,7 @@ set_xl_reboot_job(){
 			cru a xl_reboot ${xraylite_basic_time_min} ${xraylite_basic_time_hour}" */"${xraylite_basic_inter_day} " * * /bin/sh /koolshare/xraylite/xraylite_config.sh restart"
 		fi
 	elif [[ "${xl_reboot_check}" == "5" ]]; then
-		check_custom_time=`dbus get xraylite_basic_custom | base64_decode`
+		check_custom_time=`dbus get xraylite_basic_custom | base64 -d`
 		echo_date 【XrayLite】：设置每天${check_custom_time}时的${xraylite_basic_time_min}分重启插件...
 		cru a xl_reboot ${xraylite_basic_time_min} ${check_custom_time}" * * * /bin/sh /koolshare/xraylite/xraylite_config.sh restart"
 	fi
