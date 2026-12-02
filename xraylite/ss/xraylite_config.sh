@@ -20,21 +20,13 @@ ISP_DNS2=$(nvram get wan0_dns|sed 's/ /\n/g'|grep -v 0.0.0.0|grep -v 127.0.0.1|s
 IFIP_DNS1=`echo $ISP_DNS1|grep -E "([0-9]{1,3}[\.]){3}[0-9]{1,3}|:"`
 IFIP_DNS2=`echo $ISP_DNS2|grep -E "([0-9]{1,3}[\.]){3}[0-9]{1,3}|:"`
 
-# 运营商DNS自动获取：遍历 wan0_dns，优先选在 chnroute 内的国内公网 DNS。
-# 上级路由下发的内网 DNS（如 192.18.1.11）会被跳过，不再误回退到公共 DNS。
+# 取上游（WAN DHCP）下发的第一个可用 IPv4，作为"运营商DNS【自动获取】"。
+# 不使用 chnroute 过滤：部分运营商下发的是承载网内部地址（如江苏电信 192.18.1.11），
+# 这类地址不在 APNIC 中国大陆公网段里，会被 ipset test chnroute 误判为"非国内"而跳过，
+# 结果落到列表里更靠后的公共 DNS 上，与"自动获取"的语义不符；个别内网服务
+#（如 dmp.jsjy1.com）只有承载网 DNS 才能解析出正确地址。
 get_isp_dns(){
 	local _d
-	for _d in $(nvram get wan0_dns | tr ' ' '\n'); do
-		[ -z "$_d" ] && continue
-		[ "$_d" == "0.0.0.0" ] && continue
-		[ "$_d" == "127.0.0.1" ] && continue
-		echo "$_d" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$' || continue
-		echo "$_d" | grep -Eq '^(10\.|127\.|169\.254\.|172\.(1[6-9]|2[0-9]|3[01])\.|192\.168\.)' && continue
-		ipset test chnroute "$_d" >/dev/null 2>&1 || continue
-		echo "$_d"
-		return 0
-	done
-	# 没有国内公网 DNS 时，退回第一个非私网 DNS（仍优于写死的公共 DNS）
 	for _d in $(nvram get wan0_dns | tr ' ' '\n'); do
 		[ -z "$_d" ] && continue
 		[ "$_d" == "0.0.0.0" ] && continue

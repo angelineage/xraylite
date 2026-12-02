@@ -23,18 +23,11 @@ perpare(){
 				# 使用回国模式的时候，ISP dns是国外的，所以这里直接用114取代
 				CDN1="114.114.114.114"
 		else
+			# 直接采用运营商下发的 DNS。不再用 chnroute.txt 判定"是否国内"：
+			# 承载网内部地址（如江苏电信 192.18.1.11）不在公网段内，会被误判为国外而换成 114
 			if [ -n "$IFIP_DNS1" ];then
-				# 运营商DNS1:ISP_DNS1是ip格式
-				FO=`awk -F'[./]' -v ip=$IFIP_DNS1 ' {for (i=1;i<=int($NF/8);i++){a=a$i"."} if (index(ip, a)==1){split( ip, A, ".");b=int($NF/8);if (A[b+1]<($(NF+b-4)+2^(8-$NF%8))&&A[b+1]>=$(NF+b-4)) print ip,"belongs to",$0} a=""}' /koolshare/xraylite/rules/chnroute.txt`
-				if [ -n "$FO" ];then
-					# 运营商DNS1:ISP_DNS1是国内IP
-					CDN1="$IFIP_DNS1"
-				else
-					# 运营商DNS1:ISP_DNS1是国外IP或者局域网IP
-					CDN1="114.114.114.114"
-				fi
+				CDN1="$IFIP_DNS1"
 			else
-				# 运营商DNS1:ISP_DNS1不是ip格式
 				CDN1="114.114.114.114"
 			fi
 		fi
@@ -43,17 +36,8 @@ perpare(){
 				CDN2="114.114.115.115"
 		else
 			if [ -n "$IFIP_DNS2" ];then
-				# 运营商DNS1:ISP_DNS1是ip格式
-				FO=`awk -F'[./]' -v ip=$IFIP_DNS2 ' {for (i=1;i<=int($NF/8);i++){a=a$i"."} if (index(ip, a)==1){split( ip, A, ".");b=int($NF/8);if (A[b+1]<($(NF+b-4)+2^(8-$NF%8))&&A[b+1]>=$(NF+b-4)) print ip,"belongs to",$0} a=""}' /koolshare/xraylite/rules/chnroute.txt`
-				if [ -n "$FO" ];then
-					# 运营商DNS1:ISP_DNS1是国内IP
-					CDN2="$IFIP_DNS2"
-				else
-					# 运营商DNS1:ISP_DNS1是国外IP或者局域网IP
-					CDN2="114.114.115.115"
-				fi
+				CDN2="$IFIP_DNS2"
 			else
-				# 运营商DNS1:ISP_DNS1不是ip格式
 				CDN2="114.114.115.115"
 			fi
 		fi
