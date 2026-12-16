@@ -90,7 +90,7 @@ function getAllConfigs() {
 		dic[names[names.length - 1]] = 'ok';
 	}
 	var out = {};
-	var p = "xl_conf_basic";
+	var p = "xraylite_conf";
 
 	for (var field in dic) {
 		if (isNaN(field)) continue;
