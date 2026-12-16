@@ -1,3 +1,4 @@
 xl_dns/build-arm.sh text eol=lf
 xl_dns/examples/*.json text eol=lf
 xlctl/build-arm.sh text eol=lf
+xray_core/build-xray.sh text eol=lf
