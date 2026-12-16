@@ -23,10 +23,10 @@ SS/SSR 原生内核及其插件、Shadowsocks 2022 节点入口、KoolGame 专�
 |---|---|---|---|
 | `bin/xray` | 4,541.8 KB | 19.7 MB | 代理内核 |
 | `bin/jq` | 120.0 KB | 333.7 KB | JSON 解析（节点导入 / 测试 / 订阅） |
-| `bin/xl_dns` | 1,354.3 KB | 1.4 MB | 自研 DNS 分流 + 内置 DoH（替代 ChinaDNS-NG 与 https_dns_proxy） |
+| `bin/xl_dns` | 562.6 KB | 1.4 MB | 自研 DNS 分流 + 内置 DoH（替代 ChinaDNS-NG 与 https_dns_proxy） |
 | `bin/xlbox` | 34.9 KB | 65.4 KB | 自编译多合一工具，见下 |
 
-`xray` / `jq` / `xlbox` 经 **UPX 3.94 `--lzma -9`** 压缩；`xl_dns` 为 Rust 静态二进制未压缩。不能改用 UPX 4/5：新版的 stub 需要 `memfd_create()` 或
+`xray` / `jq` / `xlbox` / `xl_dns` 经 **UPX 3.94 `--lzma -9`** 压缩（`xl_dns`：1,386,780 → 576,084 字节，41.5%）。不能改用 UPX 4/5：新版的 stub 需要 `memfd_create()` 或
 `/dev/shm`+`O_TMPFILE`，2.6.36 内核都没有，压出来的程序会直接报
 `UPX-5.0 wants memfd_create(), or needs /dev/shm`。3.94 的 LZMA 在本机实测可正常运行。
 

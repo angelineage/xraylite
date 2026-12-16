@@ -1,0 +1,54 @@
+{
+  "mode": "split",
+  "listen": ["0.0.0.0:10083"],
+  "timeout_ms": 5000,
+  "repeat": 1,
+  "no_ipv6": true,
+  "no_ip_as_chn": false,
+  "default_tag": "none",
+  "cache_size": 8192,
+  "cache_stale": 60,
+  "verdict_cache_size": 4096,
+  "verdict_ttl": 3600,
+  "chnlist_first": true,
+  "china_upstreams": [
+    {"url": "udp://119.28.28.28:53"},
+    {"url": "udp://223.5.5.5:53"}
+  ],
+  "trust_upstreams": [
+    {
+      "url": "https://dns.google/dns-query",
+      "proxy": "socks5h://127.0.0.1:10085",
+      "ecs": "104.17.249.203/16"
+    },
+    {
+      "url": "https://cloudflare-dns.com/dns-query",
+      "proxy": "socks5h://127.0.0.1:10085",
+      "ecs": "104.17.249.203/16"
+    }
+  ],
+  "lists": [
+    {
+      "tag": "chn",
+      "file": "/tmp/k3xray/chn-domains",
+      "ipset": "k3xr_cn"
+    },
+    {
+      "tag": "gfw",
+      "file": "/tmp/k3xray/gfw-domains",
+      "ipset": "k3xr_gfw"
+    }
+  ],
+  "chnroute_file": "/koolshare/k3xray/rules/chnroute.txt",
+  "local_domains": [
+    "lan",
+    "local",
+    "localhost",
+    "home.arpa",
+    "in-addr.arpa",
+    "ip6.arpa"
+  ],
+  "bootstrap_dns": ["223.5.5.5", "119.29.29.29"],
+  "log_file": "/tmp/xl_dns.log",
+  "verbose": false
+}

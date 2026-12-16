@@ -1,0 +1,33 @@
+{
+  "mode": "split",
+  "listen": ["127.0.0.1:7913"],
+  "timeout_ms": 5000,
+  "repeat": 1,
+  "no_ipv6": true,
+  "no_ip_as_chn": false,
+  "default_tag": "none",
+  "cache_size": 4096,
+  "cache_stale": 3600,
+  "verdict_cache_size": 4096,
+  "verdict_ttl": 3600,
+  "chnlist_first": true,
+  "china_upstreams": [
+    {"url": "udp://192.168.1.1:53"}
+  ],
+  "trust_upstreams": [
+    {
+      "url": "https://dns.google/dns-query",
+      "proxy": "socks5h://127.0.0.1:23456",
+      "ecs": "104.17.249.203/16"
+    }
+  ],
+  "lists": [
+    {"tag": "chn", "file": "/koolshare/xraylite/rules/cdn.txt"},
+    {"tag": "gfw", "file": "/tmp/gfwlist.txt"}
+  ],
+  "chnroute_file": "/koolshare/xraylite/rules/chnroute.txt",
+  "local_domains": ["lan", "local", "localhost", "home.arpa"],
+  "bootstrap_dns": ["223.5.5.5", "119.29.29.29", "8.8.8.8", "1.1.1.1"],
+  "log_file": "/tmp/xl_dns.log",
+  "verbose": false
+}
