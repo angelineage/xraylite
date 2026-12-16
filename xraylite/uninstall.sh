@@ -18,7 +18,7 @@ if [ -n "$MOUNTED" ];then
 	service restart_dnsmasq >/dev/null 2>&1
 fi
 # dnsmasq / koolbox / base64_encode / resolveip 为旧版残留，保留在此以清理
-TARGET_BIN="base64_encode chinadns-ng dnsmasq https_dns_proxy jq koolbox resolveip xl_dns xlbox xray"
+TARGET_BIN="base64_encode chinadns-ng dnsmasq https_dns_proxy jq koolbox resolveip xl_dns xlctl xlbox xray"
 
 rm -rf /koolshare/xraylite/* /koolshare/ss/*
 rm -rf /koolshare/scripts/xraylite_* /koolshare/scripts/ss_*

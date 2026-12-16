@@ -192,62 +192,15 @@ dbus_update_if_diff() {
 # vmess 节点添加解析并更新
 ##################################################################################################
 get_vmess_config(){
-	decode_link=$(base64decode_link $1 | jq -c .)
-	if [ -z "$decode_link" ];then
+	v2ray_group="$2"
+	_old_remarks="$remarks"
+	unset v2ray_ps v2ray_add v2ray_port v2ray_id v2ray_aid v2ray_net v2ray_type v2ray_tls v2ray_host v2ray_path
+	_link_out=$(/koolshare/bin/xlctl parse-link vmess "$1" 2>/dev/null) || {
 		echo_date "解析失败！！！"
 		return 1
-	fi
-	#decode_link="$1"
-	v2ray_group="$2"
-	v2ray_v=$(echo "$decode_link" | sed -E 's/.*"v":"?([^,"]*)"?.*/\1/')
-	v2ray_ps="$(echo "$decode_link" | sed -n 's/\\"/\&quot;/g;s|.*"ps":"\([^"]*\)".*|\1|p' | sed -e 's/&quot;/\"/g' | awk '{$1=$1;print}')"
-	v2ray_add="$(echo "$decode_link" | sed 's/[ \t]*//g' | sed -E 's/.*"add":"?([^,"]*)"?.*/\1/')"
-	v2ray_port=$(echo "$decode_link" | sed -E 's/.*"port":"?([^,"]*)"?.*/\1/')
-	v2ray_id=$(echo "$decode_link" | sed -E 's/.*"id":"?([^,"]*)"?.*/\1/')
-	v2ray_aid=$(echo "$decode_link" | sed -E 's/.*"aid":"?([^,"]*)"?.*/\1/')
-	v2ray_net=$(echo "$decode_link" | sed -E 's/.*"net":"?([^,"]*)"?.*/\1/')
-	v2ray_type=$(echo "$decode_link" | sed -E 's/.*"type":"?([^,"]*)"?.*/\1/')
-	v2ray_tls_tmp=$(echo "$decode_link" | sed -E 's/.*"tls":"?([^,"]*)"?.*/\1/')
-	[ "$v2ray_tls_tmp"x == "tls"x ] && v2ray_tls="tls" || v2ray_tls="none"
-	
-	if [ "$v2ray_v" == "2" ];then
-		#echo_date "new format"
-		v2ray_path=$(echo "$decode_link" | sed -n 's|.*"path":"\([^"]*\)".*|\1|p')
-		v2ray_host=$(echo "$decode_link" | sed -n 's|.*"host":"\([^"]*\)".*|\1|p')
-	else
-		#echo_date "old format"
-		case $v2ray_net in
-		tcp)
-			v2ray_host=$(echo "$decode_link" | sed -n 's|.*"host":"\([^"]*\)".*|\1|p')
-			v2ray_path=""
-			;;
-		kcp)
-			v2ray_host=""
-			v2ray_path=$(echo "$decode_link" | sed -n 's|.*"path":"\([^"]*\)".*|\1|p')
-			;;
-		ws)
-			v2ray_host_tmp=$(echo "$decode_link" | sed -n 's|.*"host":"\([^"]*\)".*|\1|p')
-			if [ -n "$v2ray_host_tmp" ];then
-				format_ws=`echo $v2ray_host_tmp|grep -E ";"`
-				if [ -n "$format_ws" ];then
-					v2ray_host=`echo $v2ray_host_tmp|cut -d ";" -f1`
-					v2ray_path=`echo $v2ray_host_tmp|cut -d ";" -f1`
-				else
-					v2ray_host=""
-					v2ray_path=$v2ray_host
-				fi
-			fi
-			;;
-		h2)
-			v2ray_host=""
-			v2ray_path=$(echo "$decode_link" | sed -n 's|.*"path":"\([^"]*\)".*|\1|p')
-			;;
-		grpc)
-			v2ray_path=$(echo "$decode_link" | sed -n 's|.*"path":"\([^"]*\)".*|\1|p')
-			;;			
-		esac
-	fi
-
+	}
+	eval "$_link_out"
+	[ -z "$v2ray_ps" ] && v2ray_ps="$_old_remarks"
 	#把全部服务器节点编码后写入文件 /usr/share/xraylite/serverconfig/all_onlineservers
 	[ -n "$v2ray_group" ] && group_base64=`echo $v2ray_group | base64 | tr -d '\n' | sed 's/ -//g'`
 	[ -n "$v2ray_add" ] && server_base64=`echo "$v2ray_add" | base64 | tr -d '\n' | sed 's/ -//g'`	
@@ -384,37 +337,15 @@ update_vmess_config(){
 # trojan 节点添加解析并更新
 ##################################################################################################
 get_trojan_config(){
-	decode_link="$1"
-	if [ -z "$decode_link" ];then
+	_old_remarks="$remarks"
+	group="$2"
+	unset remarks server server_port password sni peer v2ray_net binary
+	_link_out=$(/koolshare/bin/xlctl parse-link trojan "$1" 2>/dev/null) || {
 		echo_date "解析失败！！！"
 		return 1
-	fi
-
-	group="$2"
-
-	if [ -n "$(echo -n "$decode_link" | grep "#")" ];then
-		remarks=$(echo -n $decode_link | awk -F'#' '{print $2}') 
-		decode_link=$(echo -n $decode_link | awk -F'#' '{print $1}')		
-	else
-		remarks="$remarks" 
-	fi
-
-	server=$(echo "$decode_link" |awk -F':' '{print $1}'|awk -F'@' '{print $2}')
-	server_port=$(echo "$decode_link" |awk -F':' '{print $2}' | awk -F'?' '{print $1}')
-	password=$(echo "$decode_link" |awk -F':' '{print $1}'|awk -F'@' '{print $1}')
-	password=`echo $password|base64|tr -d '\n'`
-	#20201024+++
-	sni=$(echo "$decode_link" | tr '?#&' '\n' | grep 'sni=' | awk -F'=' '{print $2}')
-	peer=$(echo "$decode_link" | tr '?#&' '\n' | grep 'peer=' | awk -F'=' '{print $2}')
-	v2ray_net=0
-	binary="Trojan"
-
-	[ -n "$group" ] && group_base64=`echo $group | base64 | tr -d '\n' | sed 's/ -//g'`
-	[ -n "$server" ] && server_base64=`echo $server | base64 | tr -d '\n' | sed 's/ -//g'`
-	[ -n "$remarks" ] && remarks_base64=`echo $remarks | base64 | tr -d '\n' | sed 's/ -//g'`
-
-	[ -n "$node_regexp" ] && incNY=`echo $remarks $server  | sed -n "$node_regexp"` || incNY="Y"
-
+	}
+	eval "$_link_out"
+	[ -z "$remarks" ] && remarks="$_old_remarks"
 	#把全部服务器节点写入文件 /usr/share/xraylite/serverconfig/all_onlineservers
 	[ -n "$incNY" ] && [ -n "$group" ] && [ -n "$server" ] && echo $server_base64 $group_base64 $remarks_base64 >> /tmp/all_onlineservers
 	#echo ------
@@ -490,37 +421,19 @@ update_trojan_config(){
 
 get_vless_config(){
 	decode_link="$1"
-	if [ -z "$decode_link" ];then
+	vless_group="$2"
+	[ -z "$decode_link" ] && {
 		echo_date "解析失败！！！"
 		return 1
-	fi
-
-	vless_group="$2"
-
-
-	if [ -n "$(echo -n "$decode_link" | grep "#")" ];then
-		v2ray_ps=$(echo -n $decode_link | awk -F'#' '{print $2}' ) 				
-	else
-		v2ray_ps="$remarks" 
-	fi
-
-	v2ray_add=$(echo "$decode_link" |awk -F':' '{print $1}'|awk -F'@' '{print $2}')
-	v2ray_port=$(echo "$decode_link" |awk -F':' '{print $2}' | awk -F'?' '{print $1}')
-	v2ray_id=$(echo "$decode_link" |awk -F':' '{print $1}'|awk -F'@' '{print $1}')
-	v2ray_net=$(echo "$decode_link" | tr '?&#' '\n' | grep 'type=' | awk -F'=' '{print $2}')
-	v2ray_type=$(echo "$decode_link" | tr '?&#' '\n' | grep -iE '^headerType=' | awk -F'=' '{print $2}')
-	v2ray_tls=$(echo "$decode_link" | tr '?&#' '\n' | grep 'security=' | awk -F'=' '{print $2}')	 # tls不会是关闭状态
-	v2ray_flow=$(echo "$decode_link" | tr '?&#' '\n' | grep 'flow=' | awk -F'=' '{print $2}')
-	v2ray_path=$(echo "$decode_link" | tr '?&#' '\n' | grep '^path=' | awk -F'=' '{print $2}' | url_decode)
-	v2ray_seed=$(echo "$decode_link" | tr '?&#' '\n' | grep 'seed=' | awk -F'=' '{print $2}')
-	v2ray_host=$(echo "$decode_link" | tr '?&#' '\n' | grep 'host=' | awk -F'=' '{print $2}')
-	v2ray_tlshost=$(echo "$decode_link" | tr '?&#' '\n' | grep 'sni=' | awk -F'=' '{print $2}')
-	v2ray_serviceName=$(echo "$decode_link" | tr '?&#' '\n' | grep 'serviceName=' | awk -F'=' '{print $2}')
-	fingerprint=$(echo "$decode_link" | tr '?&#' '\n' | grep 'fp=' | awk -F'=' '{print $2}')
-	xray_publicKey=$(echo "$decode_link" | tr '?&#' '\n' | grep 'pbk=' | awk -F'=' '{print $2}')
-	xray_shortId=$(echo "$decode_link" | tr '?&#' '\n' | grep 'sid=' | awk -F'=' '{print $2}')
-	v2ray_xhttp_mode=$(echo "$decode_link" | tr '?&#' '\n' | grep '^mode=' | sed 's/^mode=//')
-	v2ray_xhttp_extra=$(echo "$decode_link" | tr '?&#' '\n' | grep '^extra=' | sed 's/^extra=//' | url_decode)
+	}
+	_old_remarks="$remarks"
+	unset v2ray_ps v2ray_add v2ray_port v2ray_id v2ray_net v2ray_type v2ray_tls v2ray_flow v2ray_path v2ray_seed v2ray_host v2ray_tlshost v2ray_serviceName fingerprint xray_publicKey xray_shortId v2ray_xhttp_mode v2ray_xhttp_extra
+	_link_out=$(/koolshare/bin/xlctl parse-link vless "$decode_link" 2>/dev/null) || {
+		echo_date "解析失败！！！"
+		return 1
+	}
+	eval "$_link_out"
+	[ -z "$v2ray_ps" ] && v2ray_ps="$_old_remarks"
 	#把全部服务器节点编码后写入文件 /usr/share/xraylite/serverconfig/all_onlineservers
 	[ -n "$vless_group" ] && group_base64=`echo $vless_group | base64 | tr -d '\n' | sed 's/ -//g'`
 	[ -n "$v2ray_add" ] && server_base64=`echo $v2ray_add | base64 | tr -d '\n' | sed 's/ -//g'`	

@@ -82,6 +82,7 @@ echo_version(){
 	echo -----------------------------------------------------------
 	echo "程序			版本		备注"
 	/koolshare/bin/xl_dns -V 2>/dev/null | head -n 1
+	/koolshare/bin/xlctl -V 2>/dev/null | head -n 1
 	echo "xray			$xraylite_basic_xray_version	(唯一内核)"	
 	echo -----------------------------------------------------------
 }

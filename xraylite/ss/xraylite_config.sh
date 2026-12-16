@@ -436,133 +436,18 @@ create_dnsmasq_conf(){
 	rm -rf /jffs/configs/dnsmasq.d/gfwlist.conf
 	rm -rf /jffs/scripts/dnsmasq.postconf
 	
-	# custom dnsmasq settings by user
-	if [ -n "$xraylite_dnsmasq" ];then
-		echo_date 添加自定义dnsmasq设置到/tmp/custom.conf
-		echo "$xraylite_dnsmasq" | base64 -d | sort -u >> /tmp/custom.conf
-	fi
-
-	# 这些地址需要在路由器内部走代理
-	if [ "$xraylite_basic_mode" != "6" ];then
-		echo "#for router itself" >> /tmp/wblist.conf
-		echo "server=/.google.com.tw/127.0.0.1#7913" >> /tmp/wblist.conf
-		echo "ipset=/.google.com.tw/router" >> /tmp/wblist.conf
-		echo "server=/dns.google.com/127.0.0.1#7913" >> /tmp/wblist.conf
-		echo "ipset=/dns.google.com/router" >> /tmp/wblist.conf
-		echo "server=/.github.com/127.0.0.1#7913" >> /tmp/wblist.conf
-		echo "ipset=/.github.com/router" >> /tmp/wblist.conf
-		echo "server=/.github.io/127.0.0.1#7913" >> /tmp/wblist.conf
-		echo "ipset=/.github.io/router" >> /tmp/wblist.conf
-		echo "server=/.raw.githubusercontent.com/127.0.0.1#7913" >> /tmp/wblist.conf
-		echo "ipset=/.raw.githubusercontent.com/router" >> /tmp/wblist.conf
-		echo "server=/.adblockplus.org/127.0.0.1#7913" >> /tmp/wblist.conf
-		echo "ipset=/.adblockplus.org/router" >> /tmp/wblist.conf
-		echo "server=/.entware.net/127.0.0.1#7913" >> /tmp/wblist.conf
-		echo "ipset=/.entware.net/router" >> /tmp/wblist.conf
-		echo "server=/.apnic.net/127.0.0.1#7913" >> /tmp/wblist.conf
-		echo "ipset=/.apnic.net/router" >> /tmp/wblist.conf
-	fi
-	
-	# 追加白名单域名，不走代理
-	wanwhitedomain=$(echo $xraylite_wan_white_domain | base64 -d)
-	if [ -n "$xraylite_wan_white_domain" ];then
-		echo_date 应用域名白名单
-		echo "#for white_domain" >> /tmp/wblist.conf
-		for wan_white_domain in $wanwhitedomain
-		do
-			detect_domain "$wan_white_domain"
-			if [ "$?" == "0" ];then
-				# 回国模式下，用外国DNS，否则用中国DNS。
-				if [ "$xraylite_basic_mode" != "6" ];then
-					echo "$wan_white_domain" | sed "s/^/server=&\/./g" | sed "s/$/\/$CDN#53/g" >> /tmp/wblist.conf
-					echo "$wan_white_domain" | sed "s/^/ipset=&\/./g" | sed "s/$/\/white_list/g" >> /tmp/wblist.conf
-				else
-					echo "$wan_white_domain" | sed "s/^/server=&\/./g" | sed "s/$/\/$xraylite_direct_user/g" >> /tmp/wblist.conf
-					echo "$wan_white_domain" | sed "s/^/ipset=&\/./g" | sed "s/$/\/white_list/g" >> /tmp/wblist.conf
-				fi
-			else
-				echo_date ！！检测到域名白名单内的【"$wan_white_domain"】不是域名格式！！此条将不会添加！！
-			fi
-		done
-	fi
-	
-	# 非回国模式下，apple 和 microsoft需要中国cdn
-	if [ "$xraylite_basic_mode" != "6" ]; then
-		echo "#for special site (Mandatory China DNS)" >>/tmp/wblist.conf
-		for wan_white_domain2 in "apple.com" "microsoft.com" "dns.msftncsi.com"; do
-			echo "$wan_white_domain2" | sed "s/^/server=&\/./g" | sed "s/$/\/$CDN#$DNSC_PORT/g" >>/tmp/wblist.conf
-			echo "$wan_white_domain2" | sed "s/^/ipset=&\/./g" | sed "s/$/\/white_list/g" >>/tmp/wblist.conf
-		done
-	fi
-
-	# 追加黑名单域名，走代理
-	wanblackdomain=$(echo $xraylite_wan_black_domain | base64 -d)
-	if [ -n "$xraylite_wan_black_domain" ];then
-		echo_date 应用域名黑名单
-		echo "#for black_domain" >>/tmp/wblist.conf
-		for wan_black_domain in $wanblackdomain; do
-			detect_domain "$wan_black_domain"
-			if [ "$?" == "0" ]; then
-				if [ "$xraylite_basic_mode" != "6" ]; then
-					echo "$wan_black_domain" | sed "s/^/server=&\/./g" | sed "s/$/\/127.0.0.1#$DNSF_PORT/g" >>/tmp/wblist.conf
-					echo "$wan_black_domain" | sed "s/^/ipset=&\/./g" | sed "s/$/\/black_list/g" >>/tmp/wblist.conf
-				else
-					echo "$wan_black_domain" | sed "s/^/server=&\/./g" | sed "s/$/\/$CDN#$DNSC_PORT/g" >>/tmp/wblist.conf
-					echo "$wan_black_domain" | sed "s/^/ipset=&\/./g" | sed "s/$/\/black_list/g" >>/tmp/wblist.conf
-				fi
-			else
-				echo_date ！！检测到域名黑名单内的【"$wan_black_domain"】不是域名格式！！此条将不会添加！！
-			fi
-		done
-	fi
-
-	# 使用cdn.conf和gfwlist的策略
-	# cdn.conf的作用：cdn.conf内包含了4万多条国内的网站，基本包含了普通人的所有国内上网需求，使用cdn.conf会让里面指定的网站强制走中国DNS的解析
-	# gfwlist的主用：gfwlist内包含了已知的被墙网站，大部分人的翻墙需求（google, youtube, netflix, etc...），能得到满足，使用gfwlist会让里面指定的网站走国外的dns解析（墙内出去需要防污染，墙外进来直连即可）
-	# 1.1 在国内优先模式下（在墙内出去），dnsmasq的全局dns是中国的，所以不需要cdn.conf，此时对路由的dnsmasq的负担也较小，但是为了保证国外被墙的网站解析无污染，使用gfwlist来解析国外被墙网站（由 xl_dns 负责防污染解析），这样如果遇到gfwlist漏掉的，或者上普通未被墙的国外网站可能速度较慢；
-	# 1.2 在国内优先模式下（在墙外回来），dnsmasq的全局dns是中国的，所以不需要cdn.conf，此时对路由的dnsmasq的负担也较小，但是为了保证国外被墙的网站解析无污染，使用gfwlist来解析国外被墙网站（因为本来身在国外，直连国外当地dns即可，如果转发，则会让这些请求在国内vps上去做，导致污染，如果使用 xl_dns 过滤，则无需指定通过转发的），但是这样会导致很多国外网站的访问是从国内的vps发起的，导致一些国外网站的体验不好
-	
-	# 2.1 在国外优先的模式下（在墙内出去），dnsmasq的全局dns是国外的（此处需要使用防污染的软件来获得正确的dns），但是要保证国内的网站的解析效果，只好引入cdn.conf，此时路由的负担也会较大，这样国内的网站解析效果完全靠cdn.tx，一般来说能普通人的所有国内上网需求
-	# 2.2 在国外优先的模式下（在墙外回来），dnsmasq的全局dns是国外的（此处只需要直连国外当地的dns服务器即可！），但是要保证国内的网站的解析效果，只好引入cdn.conf，此时路由的负担也会较大，这样国内的网站解析效果完全靠cdn.conf，一般来说翻墙回来都是看国内影视剧和音乐等需要，cdn.conf应该能够满足。
-
-	# 总结
-	# 国内优先模式，使用gfwlist，不用cdn.conf，国内cdn好，国外cdn差，路由器负担小
-	# 国外优先模式：纯 DoH 方案用 cdn.conf 补充国内 CDN 解析
-	# xl_dns 分流+DoH 自带国内判定，无需 cdn.conf
-
-	# 使用场景 
-	# 1.1 gfwlist模式：该模式的特点就是只有gfwlist内的网站走代理，所以dns部分也应该是相同的策略，即国内优先模式。
-	# 1.2 在gfwlist模式下，如果访问控制内有主机走chnroute模式，那么怎么办？也许这台主机希望获得更好的国外访问效果？原来ks的策略是如果检测到这种情况则切换到国外优先，并且保持gfwlist存在（因为主模式下的主机在iptables内必须匹配gfwlist的ipset）；
-	# 2.1 chnroute模式：除了国内的IP不走代理，其余都应该走代理，即使是某个国外的网站未被墙，因为用户的初衷是为了获得更好的国外访问效果才使用chnroute模式，所以dns部分也应该是类似的策略，即国外优先模式：
-	# 2.2 在chnroute模式下，如果访问控制内有主机走gfwlist模式，那么怎么办？这台机器应该指望着获得更好的国内访问效果？原来ks的策略是如果检测这种情况，保持国外优先不变的情况下，再引入gfwlist（因为这些gfwlist的主机在iptables内必须匹配gfwlist的ipset）；
-	# 对于访问控制存在上面的情况，都是向着国外优先
-
-	# 指定策略
-	# 1 一刀切的自动方案：和原KS方案相同，不过对于回国模式需要做出修改，国外的dns不能由软件转发等，直连就行了（fix）
-	# 2 用户自己选择，一刀切的方案很多情况下都会走到国外优先上去，这对路由器的负担是很大的，而多数人的上网需求国内优先就足够了，一些人需要国外访问快（代理够快的情况下），可以自行选择国外优先（todo）
-	# 3 所以最终保留自动方案，增加国内优先和国外优先的选择方案（todo）
-
-	if [ "$xraylite_basic_mode" == "6" ];then
-		# 回国模式中，因为国外DNS无论如何都不会污染的，所以采取的策略是直连就行，默认国内优先即可
-		echo_date 自动判断在回国模式中使用国内优先模式，不加载cdn.conf
-	else
-		if [ "$xraylite_basic_mode" = "1" ] && [ -z "$chn_on" ] && [ -z "$all_on" ]; then
-			# 没有其他分流模式的 ACL 时，使用国内优先解析。
-			echo_date 自动判断使用国内优先模式，不加载cdn.conf
-		else
-			# 其它情况，均使用国外优先模式，以下区分是否加载cdn.conf
-			if [ "$xraylite_foreign_dns" == "10" ]; then
-				# xl_dns 自带 chnlist，所以也不需要cdn.conf
-				echo_date 自动判断dns解析使用国外优先模式...
-				echo_date 国外解析方案【$(get_dns_name $xraylite_foreign_dns)】自带国内cdn，无需加载cdn.conf，路由器开销小...
-			else
-				echo_date 自动判断dns解析使用国外优先模式...
-				echo_date 国外解析方案【$(get_dns_name $xraylite_foreign_dns)】，需要加载cdn.conf提供国内cdn...
-				echo_date 生成cdn加速列表到/tmp/xlcdn.conf，加速用的dns：$CDN
-				echo "#for china site CDN acclerate" >>/tmp/xlcdn.conf
-				cat /koolshare/xraylite/rules/cdn.txt | sed "s/^/server=&\/./g" | sed "s/$/\/&$CDN#$DNSC_PORT/g" | sort | awk '{if ($0!=line) print;line=$0}' >>/tmp/xlcdn.conf
-			fi
-		fi
+	# custom dnsmasq / wblist / cdn 加速内容由 xlctl 规则规划器生成（纯计算，行为与旧 shell 输出一致）
+	if [ -n "$chn_on" ]; then _acl_chn=1; else _acl_chn=0; fi
+	if [ -n "$all_on" ]; then _acl_all=1; else _acl_all=0; fi
+	if ! /koolshare/bin/xlctl rules dnsmasq \
+		--mode "${xraylite_basic_mode}" --cdn "$CDN" \
+		--foreign-dns "${xraylite_foreign_dns}" --direct-user "${xraylite_direct_user}" \
+		--dnsf-port "$DNSF_PORT" --dnsc-port "$DNSC_PORT" \
+		--acl-chn "$_acl_chn" --acl-all "$_acl_all" \
+		--cdn-file /koolshare/xraylite/rules/cdn.txt \
+		--wblist-out /tmp/wblist.conf --cdn-out /tmp/xlcdn.conf --custom-out /tmp/custom.conf; then
+		echo_date "DNS规则规划失败（xlctl rules dnsmasq）"
+		close_in_five
 	fi
 
 	#ln_conf
@@ -796,623 +681,70 @@ EOF
 
 
 create_v2ray_json(){
-	rm -rf "$V2RAY_CONFIG_FILE_TMP"
-	rm -rf "$V2RAY_CONFIG_FILE"
-	if [ "$xraylite_basic_v2ray_use_json" == "0" ]; then
-		echo_date 生成V2Ray配置文件...
-		local kcp="null"
-		local tcp="null"
-		local ws="null"
-		local h2="null"
-		local grpc="null"
-		local tls="null"
-		local reality="null"
-		local vless_flow=""
-		local xhttp="null"
-		local xfrag_sockopt=""
-		[ "$xraylite_basic_fragment" == "1" ] && xfrag_sockopt='"sockopt": {"dialerProxy": "fragment"},'
-		[ "$xraylite_basic_fingerprint" == "none" ] && local xraylite_basic_fingerprint=""
-
-		# tcp和kcp下tlsSettings为null，ws和h2下tlsSettings
-		[ -z "$(dbus get xraylite_basic_v2ray_mux_concurrency)" ] && local xraylite_basic_v2ray_mux_concurrency=8
-		[ "$xraylite_basic_v2ray_network_security" == "none" ] && local xraylite_basic_v2ray_network_security=""
-
-		# incase multi-domain input
-		if [ "$(echo $xraylite_basic_v2ray_network_host | grep ",")" ]; then
-			xraylite_basic_v2ray_network_host=$(echo $xraylite_basic_v2ray_network_host | sed 's/,/", "/g')
-		fi
-
-		if [ "$xraylite_basic_v2ray_network" == "ws" -o "$xraylite_basic_v2ray_network" == "h2" -o "$xraylite_basic_v2ray_network" == "xhttp" ] && [ -z "$xraylite_basic_v2ray_network_tlshost" ] && [ -n "$xraylite_basic_v2ray_network_host" ]; then
-		 	local xraylite_basic_v2ray_network_tlshost="$xraylite_basic_v2ray_network_host"
-		fi
-
-		case "$xraylite_basic_v2ray_network_security" in
-		tls)
-			local tls="{
-					\"allowInsecure\": $(get_function_switch $xraylite_basic_allowinsecure),
-					\"fingerprint\": $(get_fingerprint $xraylite_basic_fingerprint),
-					\"serverName\": \"$xraylite_basic_v2ray_network_tlshost\"
-					}"
-			[ "$xraylite_basic_v2ray_network_flow" != "none" -a "$xraylite_basic_v2ray_network_flow" != "" ] && local vless_flow="\"flow\": \"$xraylite_basic_v2ray_network_flow\","	|| 	local vless_flow=""
-			;;
-		reality)
-			local reality="{
-					\"serverName\": \"$xraylite_basic_v2ray_network_tlshost\",
-					\"fingerprint\": $(get_fingerprint $xraylite_basic_fingerprint),
-					\"publicKey\": \"$xraylite_basic_xray_publicKey\",
-					\"shortId\": \"$xraylite_basic_xray_shortId\",
-					\"spiderX\": \"\"
-					}"
-			local vless_flow="\"flow\": \"$xraylite_basic_v2ray_network_flow\","
-			;;	
-		*)
-			local tls="null"
-			local reality="null"
-			;;
-		esac
-		
-		case "$xraylite_basic_v2ray_network" in
-		tcp)
-			if [ "$xraylite_basic_v2ray_headtype_tcp" == "http" ]; then
-				local tcp="{
-					\"connectionReuse\": true,
-					\"header\": {
-					\"type\": \"http\",
-					\"request\": {
-					\"version\": \"1.1\",
-					\"method\": \"GET\",
-					\"path\": [\"/\"],
-					\"headers\": {
-					\"Host\": [\"$xraylite_basic_v2ray_network_host\"],
-					\"User-Agent\": [\"Mozilla/5.0 (Windows NT 10.0; WOW64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/55.0.2883.75 Safari/537.36\",\"Mozilla/5.0 (iPhone; CPU iPhone OS 10_0_2 like Mac OS X) AppleWebKit/601.1 (KHTML, like Gecko) CriOS/53.0.2785.109 Mobile/14A456 Safari/601.1.46\"],
-					\"Accept-Encoding\": [\"gzip, deflate\"],
-					\"Connection\": [\"keep-alive\"],
-					\"Pragma\": \"no-cache\"
-					}
-					},
-					\"response\": {
-					\"version\": \"1.1\",
-					\"status\": \"200\",
-					\"reason\": \"OK\",
-					\"headers\": {
-					\"Content-Type\": [\"application/octet-stream\",\"video/mpeg\"],
-					\"Transfer-Encoding\": [\"chunked\"],
-					\"Connection\": [\"keep-alive\"],
-					\"Pragma\": \"no-cache\"
-					}
-					}
-					}
-					}"
-			else
-				local tcp="null"
-			fi
-			;;
-		kcp)
-			local kcp="{
-				\"mtu\": 1350,
-				\"tti\": 50,
-				\"uplinkCapacity\": 12,
-				\"downlinkCapacity\": 100,
-				\"congestion\": false,
-				\"readBufferSize\": 2,
-				\"writeBufferSize\": 2,
-				\"seed\": \"$xraylite_basic_v2ray_network_path\",
-				\"header\": {
-				\"type\": \"$xraylite_basic_v2ray_headtype_kcp\",
-				\"request\": null,
-				\"response\": null
-				}
-				}"
-			[ -z "$xraylite_basic_v2ray_network_path" ] && local kcp=$(echo $kcp |sed 's/"seed": "*, //')
-			;;
-		ws)
-			local ws="{
-				\"connectionReuse\": true,
-				\"fingerprint\": $(get_fingerprint $xraylite_basic_fingerprint),
-				\"path\": $(get_path $xraylite_basic_v2ray_network_path),
-				\"headers\": $(get_ws_header $xraylite_basic_v2ray_network_host)
-				}"
-			;;
-		h2)
-			local h2="{
-				\"fingerprint\": $(get_fingerprint $xraylite_basic_fingerprint),
-				\"path\": $(get_path $xraylite_basic_v2ray_network_path),
-				\"host\": $(get_h2_host $xraylite_basic_v2ray_network_host)
-				}"
-			;;
-		grpc)
-			local grpc="{
-				\"multiMode\": true,
-  				\"idle_timeout\": 13,
-				\"fingerprint\": $(get_fingerprint $xraylite_basic_fingerprint),
-				\"serviceName\": $(get_path $xraylite_basic_v2ray_serviceName) 
-				}"
-			;;	
-		xhttp)
-			local xhttp_path=$(dbus get xraylite_basic_v2ray_network_path)
-			[ -z "$xhttp_path" ] && xhttp_path="/"
-			local xhttp_host=$(dbus get xraylite_basic_v2ray_network_host)
-			local xhttp_mode=$(dbus get xraylite_basic_v2ray_xhttp_mode)
-			[ -z "$xhttp_mode" ] && xhttp_mode="auto"
-			local xhttp_extra=$(dbus get xraylite_basic_v2ray_xhttp_extra)
-			[ -z "$xhttp_extra" ] && xhttp_extra='{}'
-			printf '%s' "$xhttp_extra" | /koolshare/bin/jq -e . >/dev/null 2>&1 || xhttp_extra='{}'
-			local xhttp=$(/koolshare/bin/jq -cn --arg p "$xhttp_path" --arg h "$xhttp_host" --arg m "$xhttp_mode" --argjson e "$xhttp_extra" '
-				if ($p | length) == 0 then error("xhttp path is required") else
-				  {path: $p, mode: $m}
-				  + (if ($h | split(",")[0] | length) > 0 then {host: ($h | split(",")[0])} else {} end)
-				  + (if ($e | length) > 0 then {extra: $e} else {} end)
-				end')
-			;;	
-		esac
-
-		local tls_fragment=$(create_fragment_config)
-		# log area
-		cat >"$V2RAY_CONFIG_FILE_TMP" <<-EOF
-			{
-			"log": {
-				"access": "/dev/null",
-				"error": "/tmp/v2ray_log.log",
-				"loglevel": "error"
-			},
-		EOF
-		# Local SOCKS and transparent proxy inbounds
-			cat >>"$V2RAY_CONFIG_FILE_TMP" <<-EOF
-				"inbounds": [
-					{
-						"tag": "in-socks",
-						"port": 23456,
-						"listen": "0.0.0.0",
-						"protocol": "socks",
-						"settings": {
-							"auth": "noauth",
-							"udp": true,
-							"ip": "127.0.0.1",
-							"clients": null
-						},
-						"streamSettings": null
-					},
-					{
-						"tag": "in-redir",
-						"listen": "0.0.0.0",
-						"port": 3333,
-						"protocol": "dokodemo-door",
-						"settings": {
-							"network": "tcp,udp",
-							"followRedirect": true
-						}
-					}
-				],
-			EOF
-		# outbounds area
-		if [ "$xraylite_basic_v2ray_protocol" == "vmess" ]; then
-			cat >>"$V2RAY_CONFIG_FILE_TMP" <<-EOF
-				"outbounds": [
-				  {
-					"tag": "agentout",
-					"protocol": "vmess",
-					"settings": {
-					  "vnext": [
-						{
-						  "address": "$(dbus get xraylite_basic_server)",
-						  "port": $xraylite_basic_port,
-						  "users": [
-							{
-							  "id": "$xraylite_basic_v2ray_uuid",
-							  "alterId": $xraylite_basic_v2ray_alterid,
-							  "security": "$xraylite_basic_v2ray_security"
-							}
-						  ]
-						}
-					  ],
-					  "servers": null
-					},
-					"streamSettings": {
-					  "network": "$xraylite_basic_v2ray_network",
-					  "security": "$xraylite_basic_v2ray_network_security",
-					  $xfrag_sockopt
-					  "tlsSettings": $tls,
-					  "tcpSettings": $tcp,
-					  "kcpSettings": $kcp,
-					  "wsSettings": $ws,
-					  "httpSettings": $h2,
-					  "grpcSettings": $grpc,
-					  "xhttpSettings": $xhttp
-					},
-					"mux": {
-					  "enabled": $(get_function_switch $xraylite_basic_v2ray_mux_enable),
-					  "concurrency": $xraylite_basic_v2ray_mux_concurrency
-					}
-				  } ${tls_fragment}
-				]
-				}
-			EOF
-		elif [ "$xraylite_basic_v2ray_protocol" == "vless" ]; then
-		  #vless
-		  cat >>"$V2RAY_CONFIG_FILE_TMP" <<-EOF
-				"outbounds": [
-				  {
-					"tag": "agentout",
-					"protocol": "vless",
-					"settings": {
-					  "vnext": [
-						{
-						  "address": "$(dbus get xraylite_basic_server)",
-						  "port": $xraylite_basic_port,
-						  "users": [
-							{
-							  "id": "$xraylite_basic_v2ray_uuid",
-							  "level": 1,
-							  $vless_flow
-							  "encryption": "none"
-							}
-						  ]
-						}
-					  ],
-					  "servers": null
-					},
-					"streamSettings": {
-					  "network": "$xraylite_basic_v2ray_network",
-					  "security": "$xraylite_basic_v2ray_network_security",
-					  $xfrag_sockopt
-					  "tlsSettings": $tls,
-					  "realitySettings": $reality,
-					  "tcpSettings": $tcp,
-					  "kcpSettings": $kcp,
-					  "wsSettings": $ws,
-					  "httpSettings": $h2,
-					  "grpcSettings": $grpc,
-					  "xhttpSettings": $xhttp
-					},
-					"mux": {
-					  "enabled": $(get_function_switch $xraylite_basic_v2ray_mux_enable),
-					  "concurrency": $xraylite_basic_v2ray_mux_concurrency
-					}
-				  } ${tls_fragment}
-				]
-				}
-			EOF
-		fi
-		echo_date 解析V2Ray配置文件...
-		cat "$V2RAY_CONFIG_FILE_TMP" | jq --tab . >"$V2RAY_CONFIG_FILE"
-		echo_date V2Ray配置文件写入成功到"$V2RAY_CONFIG_FILE"
-	elif [ "$xraylite_basic_v2ray_use_json" == "1" ]; then
-		echo_date 使用自定义的v2ray json配置文件...
-		echo "$xraylite_basic_v2ray_json" | base64 -d >"$V2RAY_CONFIG_FILE_TMP"
-		local TEMPLATE="{
-								\"log\": {
-									\"access\": \"/dev/null\",
-									\"error\": \"/tmp/v2ray_log.log\",
-									\"loglevel\": \"error\"
-								},
-								\"inbounds\": [
-									{
-										\"tag\": \"in-socks\",
-										\"port\": 23456,
-										\"listen\": \"0.0.0.0\",
-										\"protocol\": \"socks\",
-										\"settings\": {
-											\"auth\": \"noauth\",
-											\"udp\": true,
-											\"ip\": \"127.0.0.1\",
-											\"clients\": null
-										},
-										\"streamSettings\": null
-									},
-									{
-										\"tag\": \"in-redir\",
-										\"listen\": \"0.0.0.0\",
-										\"port\": 3333,
-										\"protocol\": \"dokodemo-door\",
-										\"settings\": {
-											\"network\": \"tcp,udp\",
-											\"followRedirect\": true
-										}
-									}
-								]
-							}"
-		echo_date 解析V2Ray配置文件...
-
-		# 1) 统一 OUTBOUNDS 为数组
-		OUTBOUNDS_ARR=$(cat "$V2RAY_CONFIG_FILE_TMP" | jq -c '
-		if (.outbounds? // null) != null then
-			.outbounds
-		elif (.outbound? // null) != null then
-			[ .outbound ]
-		else
-			[]
-		end
-		')
-
-		# 2) 判断是否是 xagg 聚合输入（只要存在 xagg_ 前缀）
-		IS_XAGG=$(echo "$OUTBOUNDS_ARR" | jq -r '
-		any(.[]; ((.tag // "") | startswith("xagg_")))
-		')
-
-		# ===== 新增 A：读取聚合策略（默认 leastPing） =====
-		XAGG_STRATEGY=$(echo "$OUTBOUNDS_ARR" | jq -r '
-		.[] | select(.tag=="xagg_meta") | .settings.strategy // empty
-		')
-
-		[ -z "$XAGG_STRATEGY" ] && XAGG_STRATEGY="leastPing"
-		# =====================================================
-
-		if [ "$IS_XAGG" = "true" ]; then
-			echo_date "检测到 xagg 聚合节点，策略: $XAGG_STRATEGY"
-
-			# ===== 新增 B：剔除 xagg_meta =====
-			REAL_OUTBOUNDS=$(echo "$OUTBOUNDS_ARR" | jq -c '
-			map(select(.tag != "xagg_meta"))
-			')
-			# ==================================
-
-			# 3) 提取真实节点 tag（只剩 xagg_1 / xagg_2 ...）
-			TAGS=$(echo "$REAL_OUTBOUNDS" | jq -c '[ .[] | .tag ]')
-
-			# 4) 生成 routing + observatory
-			ROBS=$(jq -nc --argjson tags "$TAGS" --arg strategy "$XAGG_STRATEGY" '
-			{
-				"routing": {
-					"domainStrategy": "AsIs",
-					"balancers": [
-						{
-							"tag": "balancer-main",
-							"selector": $tags,
-							"strategy": { "type": $strategy }
-						}
-					],
-					"rules": [
-						{
-							"type": "field",
-							"inboundTag": ["in-socks","in-redir"],
-							"balancerTag": "balancer-main"
-						}
-					]
-				},
-				"observatory": {
-					"subjectSelector": $tags,
-					"probeURL": "https://www.gstatic.com/generate_204",
-					"probeInterval": "30s"
-				}
-			}
-			')
-
-	# 5) 合并（注意：用 REAL_OUTBOUNDS）
-	echo "$TEMPLATE" | jq \
-		--argjson outbounds "$REAL_OUTBOUNDS" \
-		--argjson robs "$ROBS" \
-		'. + {outbounds: $outbounds} + $robs' >"$V2RAY_CONFIG_FILE"
-
-	else
-		# 普通自定义 JSON，未启用聚合逻辑
-		echo "$TEMPLATE" | jq \
-			--argjson outbounds "$OUTBOUNDS_ARR" \
-			'. + {outbounds: $outbounds}' >"$V2RAY_CONFIG_FILE"
+	rm -f "$V2RAY_CONFIG_FILE_TMP" "$V2RAY_CONFIG_FILE"
+	if ! /koolshare/bin/xlctl render --kind xray --output "$V2RAY_CONFIG_FILE" --tmp "$V2RAY_CONFIG_FILE_TMP" >/tmp/xlctl_render.log 2>&1; then
+		echo_date "Xray配置生成失败：$(cat /tmp/xlctl_render.log 2>/dev/null | tr '\n' ' ')"
+		close_in_five
 	fi
-
-	echo_date "V2Ray/Xray 配置文件写入成功: $V2RAY_CONFIG_FILE"
-
-
-		# 检测用户json的服务器ip地址
-		resolve_node_ip4json
-	fi
-
+	echo_date "Xray配置文件写入成功到$V2RAY_CONFIG_FILE"
+	# 保留节点服务器地址解析（自定义 JSON / 聚合节点需要写入 server_ip 与 host 记录）
+	resolve_node_ip4json
 	cd /koolshare/bin
 	chmod 600 "$V2RAY_CONFIG_FILE" 2>/dev/null
 	result=$(xray -test -config="$V2RAY_CONFIG_FILE" | grep "Configuration OK.")
-
 	if [ -n "$result" ]; then
 		echo_date $result
 		echo_date Xray配置文件通过测试!!!
 	else
 		echo_date Xray配置文件没有通过测试，请检查设置!!!
-		rm -rf "$V2RAY_CONFIG_FILE_TMP"
-		rm -rf "$V2RAY_CONFIG_FILE"
+		rm -f "$V2RAY_CONFIG_FILE_TMP" "$V2RAY_CONFIG_FILE"
 		close_in_five
 	fi
 }
 
+
 create_trojan_json(){
-	rm -rf "$V2RAY_CONFIG_FILE_TMP"
-	rm -rf "$V2RAY_CONFIG_FILE"
-	if  [ "$xraylite_basic_type" == "4" ] && [ "$xraylite_basic_trojan_binary" == "Trojan" ]; then
-		echo_date 生成Trojan配置文件...
-		 #trojan
-		 local tls_fragment=$(create_fragment_config)
-		 local xfrag_sockopt=""
-		 [ "$xraylite_basic_fragment" == "1" ] && xfrag_sockopt='"sockopt": {"dialerProxy": "fragment"},'
-		 
-		 # inbounds area (23456 for socks5)  
-		cat >"$V2RAY_CONFIG_FILE_TMP" <<-EOF
-		{
-			"log": {
-				"access": "/dev/null",
-				"error": "/tmp/v2ray_log.log",
-				"loglevel": "error"
-			},
-				"inbounds": [
-					{
-						"port": 23456,
-						"listen": "0.0.0.0",
-						"protocol": "socks",
-						"settings": {
-							"auth": "noauth",
-							"udp": true,
-							"ip": "127.0.0.1",
-							"clients": null
-						},
-						"streamSettings": null
-					},
-					{
-						"listen": "0.0.0.0",
-						"port": 3333,
-						"protocol": "dokodemo-door",
-						"settings": {
-							"network": "tcp,udp",
-							"followRedirect": true
-						}
-					}
-				],
-			"outbounds": [
-			  {
-				"protocol": "trojan",
-				"settings": {
-				  "servers": [
-					{
-					  "address": "$(dbus get xraylite_basic_server)",
-					  "port": $xraylite_basic_port,
-					  "password": "$xraylite_basic_password"
-					}
-				  ]
-				},
-				"streamSettings": {
-				  "network": "tcp",
-				  "security": "tls",
-				  $xfrag_sockopt
-				  "tlsSettings": {
-					"allowInsecure": $(get_function_switch $xraylite_basic_allowinsecure),  
-                    "serverName": "$xraylite_basic_trojan_sni"
-                }
-				}
-			  }  ${tls_fragment}
-			]
-		}
-		EOF
-	
-		echo_date 解析Trojan配置文件...
-		cat "$V2RAY_CONFIG_FILE_TMP" | jq --tab . >"$V2RAY_CONFIG_FILE"
-			
-		echo_date Trojan配置文件写入成功到"$V2RAY_CONFIG_FILE"
-			
-		cd /koolshare/bin
-		echo_date 测试Trojan配置文件.....
-		chmod 600 "$V2RAY_CONFIG_FILE" 2>/dev/null
-		result=$(xray -test -config="$V2RAY_CONFIG_FILE" | grep "Configuration OK.")
-		if [ -n "$result" ]; then
-			echo_date $result
-			echo_date Trojan配置文件通过测试!!!
-		else
-			echo_date Trojan配置文件没有通过测试，请检查设置!!!
-			rm -rf "$V2RAY_CONFIG_FILE_TMP"
-			rm -rf "$V2RAY_CONFIG_FILE"
-			close_in_five
-		fi
+	rm -f "$V2RAY_CONFIG_FILE_TMP" "$V2RAY_CONFIG_FILE"
+	if ! /koolshare/bin/xlctl render --kind trojan --output "$V2RAY_CONFIG_FILE" --tmp "$V2RAY_CONFIG_FILE_TMP" >/tmp/xlctl_render.log 2>&1; then
+		echo_date "Trojan配置生成失败：$(cat /tmp/xlctl_render.log 2>/dev/null | tr '\n' ' ')"
+		close_in_five
+	fi
+	echo_date "Trojan配置文件写入成功到$V2RAY_CONFIG_FILE"
+	cd /koolshare/bin
+	echo_date 测试Trojan配置文件.....
+	chmod 600 "$V2RAY_CONFIG_FILE" 2>/dev/null
+	result=$(xray -test -config="$V2RAY_CONFIG_FILE" | grep "Configuration OK.")
+	if [ -n "$result" ]; then
+		echo_date $result
+		echo_date Trojan配置文件通过测试!!!
+	else
+		echo_date Trojan配置文件没有通过测试，请检查设置!!!
+		rm -f "$V2RAY_CONFIG_FILE_TMP" "$V2RAY_CONFIG_FILE"
+		close_in_five
 	fi
 }
 
 
 create_trojango_json(){
-	rm -rf "$V2RAY_CONFIG_FILE_TMP"
-	rm -rf "$V2RAY_CONFIG_FILE"
-	if  [ "$xraylite_basic_type" == "4" ] && [ "$xraylite_basic_trojan_binary" == "Trojan-Go" ]; then
-		[ -z "$(dbus get xraylite_basic_v2ray_mux_concurrency)" ] && local xraylite_basic_v2ray_mux_concurrency=8
-		local tls_fragment=$(create_fragment_config)
-		local xfrag_sockopt=""
-		[ "$xraylite_basic_fragment" == "1" ] && xfrag_sockopt='"sockopt": {"dialerProxy": "fragment"},'
-		local trojan_sni="$xraylite_basic_trojan_sni"
-		[ -z "$trojan_sni" ] && [ -n "$xraylite_basic_v2ray_network_host" ] && trojan_sni="$xraylite_basic_v2ray_network_host"
-
-		if [ "$xraylite_basic_trojan_network" == "1" ]; then
-			[ -n "$xraylite_basic_v2ray_network_path" ] && local xraylite_basic_v2ray_network_path=$(echo "/$xraylite_basic_v2ray_network_path" | sed 's,//,/,')
-			local trojango_network="ws"
-			local ws_settings="{\"path\": \"$xraylite_basic_v2ray_network_path\", \"headers\": {\"Host\": \"$xraylite_basic_v2ray_network_host\"}}"
-		else
-			local trojango_network="tcp"
-			local ws_settings="null"
-		fi
-
-		echo_date 生成Trojan-Go Xray配置文件...
-		cat >"$V2RAY_CONFIG_FILE_TMP" <<-EOF
-		{
-			"log": {
-				"access": "/dev/null",
-				"error": "/tmp/v2ray_log.log",
-				"loglevel": "error"
-			},
-			"inbounds": [
-				{
-					"tag": "in-socks",
-					"port": 23456,
-					"listen": "0.0.0.0",
-					"protocol": "socks",
-					"settings": {
-						"auth": "noauth",
-						"udp": true,
-						"ip": "127.0.0.1",
-						"clients": null
-					},
-					"streamSettings": null
-				},
-				{
-					"tag": "in-redir",
-					"listen": "0.0.0.0",
-					"port": 3333,
-					"protocol": "dokodemo-door",
-					"settings": {
-						"network": "tcp,udp",
-						"followRedirect": true
-					}
-				}
-			],
-			"outbounds": [
-				{
-					"tag": "agentout",
-					"protocol": "trojan-go",
-					"settings": {
-						"trojanGoMux": {
-							"enabled": $(get_function_switch $xraylite_basic_v2ray_mux_enable),
-							"concurrency": $xraylite_basic_v2ray_mux_concurrency,
-							"idle_timeout": 60
-						},
-						"servers": [
-							{
-								"address": "$(dbus get xraylite_basic_server)",
-								"port": $xraylite_basic_port,
-								"password": "$xraylite_basic_password"
-							}
-						]
-					},
-					"streamSettings": {
-						"network": "$trojango_network",
-						"security": "tls",
-						$xfrag_sockopt
-						"tlsSettings": {
-							"allowInsecure": $(get_function_switch $xraylite_basic_allowinsecure),
-							"serverName": "$trojan_sni",
-							"alpn": ["http/1.1"],
-							"fingerprint": $(get_fingerprint $xraylite_basic_fingerprint)
-						},
-						"wsSettings": $ws_settings
-					},
-					"mux": {
-						"enabled": false,
-						"concurrency": 1
-					}
-				} ${tls_fragment}
-			]
-		}
-		EOF
-
-		echo_date 写入Trojan-Go Xray配置文件...
-		mv -f "$V2RAY_CONFIG_FILE_TMP" "$V2RAY_CONFIG_FILE"
-		echo_date Trojan-Go Xray配置文件写入成功到"$V2RAY_CONFIG_FILE"
-
-		cd /koolshare/bin
-		echo_date 测试Trojan-Go Xray配置文件.....
-		chmod 600 "$V2RAY_CONFIG_FILE" 2>/dev/null
-		result=$(xray -test -config="$V2RAY_CONFIG_FILE" | grep "Configuration OK.")
-		if [ -n "$result" ]; then
-			echo_date $result
-			echo_date Trojan-Go Xray配置文件通过测试!!!
-		else
-			echo_date Trojan-Go Xray配置文件没有通过测试，请检查设置!!!
-			rm -rf "$V2RAY_CONFIG_FILE_TMP"
-			rm -rf "$V2RAY_CONFIG_FILE"
-			close_in_five
-		fi
+	rm -f "$V2RAY_CONFIG_FILE_TMP" "$V2RAY_CONFIG_FILE"
+	if ! /koolshare/bin/xlctl render --kind trojango --output "$V2RAY_CONFIG_FILE" --tmp "$V2RAY_CONFIG_FILE_TMP" >/tmp/xlctl_render.log 2>&1; then
+		echo_date "Trojan-Go配置生成失败：$(cat /tmp/xlctl_render.log 2>/dev/null | tr '\n' ' ')"
+		close_in_five
+	fi
+	echo_date "Trojan-Go Xray配置文件写入成功到$V2RAY_CONFIG_FILE"
+	cd /koolshare/bin
+	echo_date 测试Trojan-Go Xray配置文件.....
+	chmod 600 "$V2RAY_CONFIG_FILE" 2>/dev/null
+	result=$(xray -test -config="$V2RAY_CONFIG_FILE" | grep "Configuration OK.")
+	if [ -n "$result" ]; then
+		echo_date $result
+		echo_date Trojan-Go Xray配置文件通过测试!!!
+	else
+		echo_date Trojan-Go Xray配置文件没有通过测试，请检查设置!!!
+		rm -f "$V2RAY_CONFIG_FILE_TMP" "$V2RAY_CONFIG_FILE"
+		close_in_five
 	fi
 }
-
 
 
 start_xray_core() {
@@ -1793,70 +1125,18 @@ lan_acess_control(){
 apply_nat_rules(){
 	#----------------------BASIC RULES---------------------
 	echo_date 写入iptables规则到nat表中...
-	# 创建XRAYLITE nat rule
-	iptables -t nat -N XRAYLITE
-	# 扩展
-	iptables -t nat -N XRAYLITE_EXT
-	# IP/cidr/白域名 白名单控制（不走代理）
-	iptables -t nat -A XRAYLITE -p tcp -m set --match-set white_list dst -j RETURN
-	iptables -t nat -A XRAYLITE_EXT -p tcp -m set --match-set white_list dst -j RETURN
-	#-----------------------FOR GLOABLE---------------------
-	# 创建gfwlist模式nat rule
-	iptables -t nat -N XRAYLITE_GLO
-	# IP黑名单控制-gfwlist（走代理）
-	iptables -t nat -A XRAYLITE_GLO -p tcp -j REDIRECT --to-ports 3333
-	#-----------------------FOR GFWLIST---------------------
-	# 创建gfwlist模式nat rule
-	iptables -t nat -N XRAYLITE_GFW
-	# IP/CIDR/黑域名 黑名单控制（走ss）
-	iptables -t nat -A XRAYLITE_GFW -p tcp -m set --match-set black_list dst -j REDIRECT --to-ports 3333
-	# IP黑名单控制-gfwlist（走代理）
-	iptables -t nat -A XRAYLITE_GFW -p tcp -m set --match-set gfwlist dst -j REDIRECT --to-ports 3333
-	#-----------------------FOR CHNMODE---------------------
-	# 创建大陆白名单模式nat rule
-	iptables -t nat -N XRAYLITE_CHN
-	# IP/CIDR/域名 黑名单控制（走ss）
-	iptables -t nat -A XRAYLITE_CHN -p tcp -m set --match-set black_list dst -j REDIRECT --to-ports 3333
-	# cidr黑名单控制-chnroute（走ss）
-	iptables -t nat -A XRAYLITE_CHN -p tcp -m set ! --match-set chnroute dst -j REDIRECT --to-ports 3333
-	#-----------------------FOR GAMEMODE---------------------
-	# 创建游戏模式nat rule
-	iptables -t nat -N XRAYLITE_GAM
-	# IP/CIDR/域名 黑名单控制（走ss）
-	iptables -t nat -A XRAYLITE_GAM -p tcp -m set --match-set black_list dst -j REDIRECT --to-ports 3333
-	# cidr黑名单控制-chnroute（走ss）
-	iptables -t nat -A XRAYLITE_GAM -p tcp -m set ! --match-set chnroute dst -j REDIRECT --to-ports 3333
-	#-----------------------FOR HOMEMODE---------------------
-	# 创建回国模式nat rule
-	 iptables -t nat -N XRAYLITE_HOM
-	# IP/CIDR/域名 黑名单控制（走ss）
-	iptables -t nat -A XRAYLITE_HOM -p tcp -m set --match-set black_list dst -j REDIRECT --to-ports 3333
-	# cidr黑名单控制-chnroute（走ss）
-	iptables -t nat -A XRAYLITE_HOM -p tcp -m set --match-set chnroute dst -j REDIRECT --to-ports 3333
-
-	[ "$mangle" == "1" ] && load_tproxy
-	[ "$mangle" == "1" ] && ip rule add fwmark 0x07 table 310
-	[ "$mangle" == "1" ] && ip route add local 0.0.0.0/0 dev lo table 310
-	# ---- UDP（mangle/TPROXY）：各模式链规则与对应 TCP 分流语义一致 ----
+	# NAT/mangle 基础链与策略路由由 xlctl 纯规则规划器生成，shell 仅负责执行
 	if [ "$mangle" == "1" ]; then
-		iptables -t mangle -N XRAYLITE >/dev/null 2>&1
-		# 白名单不走代理
-		iptables -t mangle -A XRAYLITE -p udp -m set --match-set white_list dst -j RETURN
-		# 预建全部模式链：GFW/CHN/GAM/GLO/HOM（ACL 按主机跳转时目标链必须存在）
-		for _mc in GFW CHN GAM GLO HOM; do
-			iptables -t mangle -N XRAYLITE_$_mc >/dev/null 2>&1
-			iptables -t mangle -A XRAYLITE_$_mc -p udp -m set --match-set black_list dst -j TPROXY --on-port 3333 --tproxy-mark 0x07
-		done
-		# gfwlist：额外匹配 gfwlist ipset
-		iptables -t mangle -A XRAYLITE_GFW -p udp -m set --match-set gfwlist dst -j TPROXY --on-port 3333 --tproxy-mark 0x07
-		# 全局模式：白名单外全部走代理
-		iptables -t mangle -A XRAYLITE_GLO -p udp -j TPROXY --on-port 3333 --tproxy-mark 0x07
-		# 大陆白名单 / 游戏模式：非 chnroute 走代理
-		iptables -t mangle -A XRAYLITE_CHN -p udp -m set ! --match-set chnroute dst -j TPROXY --on-port 3333 --tproxy-mark 0x07
-		iptables -t mangle -A XRAYLITE_GAM -p udp -m set ! --match-set chnroute dst -j TPROXY --on-port 3333 --tproxy-mark 0x07
-		# 回国模式：chnroute 走代理
-		iptables -t mangle -A XRAYLITE_HOM -p udp -m set --match-set chnroute dst -j TPROXY --on-port 3333 --tproxy-mark 0x07
+		load_tproxy
+		_rules=$(/koolshare/bin/xlctl rules nat-base --mangle 2>/dev/null)
+	else
+		_rules=$(/koolshare/bin/xlctl rules nat-base 2>/dev/null)
 	fi
+	if [ -z "$_rules" ]; then
+		echo_date "规则规划失败：xlctl rules nat-base 无输出"
+		close_in_five
+	fi
+	eval "$_rules"
 	#-------------------------------------------------------
 	# 局域网黑名单（不走ss）/局域网黑名单（走ss）
 	lan_acess_control

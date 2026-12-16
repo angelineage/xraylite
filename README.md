@@ -24,9 +24,10 @@ SS/SSR 原生内核及其插件、Shadowsocks 2022 节点入口、KoolGame 专�
 | `bin/xray` | 4,541.8 KB | 19.7 MB | 代理内核 |
 | `bin/jq` | 120.0 KB | 333.7 KB | JSON 解析（节点导入 / 测试 / 订阅） |
 | `bin/xl_dns` | 562.6 KB | 1.4 MB | 自研 DNS 分流 + 内置 DoH（替代 ChinaDNS-NG 与 https_dns_proxy） |
+| `bin/xlctl` | 281.4 KB | 658.3 KB | 控制面工具（节点/订阅解析、配置渲染、测速编排、规则规划、健康看门狗，Rust） |
 | `bin/xlbox` | 34.9 KB | 65.4 KB | 自编译多合一工具，见下 |
 
-`xray` / `jq` / `xlbox` / `xl_dns` 经 **UPX 3.94 `--lzma -9`** 压缩（`xl_dns`：1,386,780 → 576,084 字节，41.5%）。不能改用 UPX 4/5：新版的 stub 需要 `memfd_create()` 或
+`xray` / `jq` / `xlbox` / `xl_dns` / `xlctl` 经 **UPX 3.94 `--lzma -9`** 压缩（`xl_dns`：1,386,780 → 576,084 字节，41.5%；`xlctl`：674,100 → 288,120 字节，42.7%）。不能改用 UPX 4/5：新版的 stub 需要 `memfd_create()` 或
 `/dev/shm`+`O_TMPFILE`，2.6.36 内核都没有，压出来的程序会直接报
 `UPX-5.0 wants memfd_create(), or needs /dev/shm`。3.94 的 LZMA 在本机实测可正常运行。
 
@@ -38,6 +39,17 @@ SS/SSR 原生内核及其插件、Shadowsocks 2022 节点入口、KoolGame 专�
 - 方案 6「纯 DoH」：全部查询转发到所选 DoH。
 - DoH 可经 `socks5h://127.0.0.1:23456`（Xray SOCKS）出站，并可注入 ECS（节点 IP/16）；旧版保存的 `/resolve?` JSON 地址会自动映射到同服务的 `/dns-query`。
 - 已移除旧的 `chinadns-ng`、`https_dns_proxy` 二进制；配置文件格式与 k3xray 复用要点见 `xl_dns/README.md`。
+
+## xlctl（控制面工具）
+
+源码位于 `xlctl/`（Rust，单文件静态二进制，UPX 后约 281 KB，仅依赖 `serde_json` + `base64`）。把原先分散在 shell 中的高复杂度数据处理与进程编排收敛为可单测的 CLI：
+
+- `parse-link` / `render`：订阅节点（VMess/VLESS/Trojan）解析、运行态 Xray/Trojan/Trojan-Go 配置渲染（含自定义 JSON/xagg、fragment、mux、xhttp/reality）；输出与旧脚本完全一致。
+- `webtest`：并发节点测速编排（独立临时端口/配置/日志、RAII 进程清理、4 次 curl 探测与 S/A/B/C/D 评分、dbus 结果写入），替代约 800 行 shell。
+- `rules nat-base` / `rules dnsmasq`：纯规则规划器，生成 NAT/mangle 基础链与策略路由、dnsmasq 的 `/tmp/wblist.conf`、`/tmp/xlcdn.conf`、`/tmp/custom.conf`。
+- `health` / `status` / `watchdog`：每分钟国内外连通性探测（同格式 dbus 状态）与进程/端口看门狗自愈（300s 冷却、锁、日志）；已实机验证 kill `xl_dns` 后自动重启恢复。
+
+详细命令、字段、构建/测试、扩展与已知边界见 `xlctl/README.md`。
 
 ## xlbox applet 清单
 

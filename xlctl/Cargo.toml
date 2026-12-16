@@ -1,0 +1,17 @@
+[package]
+name = "xlctl"
+version = "0.1.0"
+edition = "2021"
+description = "XrayLite control-plane helper: node parser, Xray config renderer, webtest, rule planner, health/watchdog"
+license = "MIT"
+
+[dependencies]
+serde_json = "1"
+base64 = "0.22"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
