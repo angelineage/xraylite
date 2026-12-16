@@ -2,6 +2,7 @@ mod dnsplan;
 mod health;
 mod links;
 mod netprobe;
+mod nodejson;
 mod render;
 mod rules;
 mod store;
@@ -21,6 +22,7 @@ fn usage() {
 Usage:\n\
   xlctl -V | -h\n\
   xlctl parse-link <vmess|vless|trojan> <link-or-base64-payload>\n\
+  xlctl json-server <file|->\n\
   xlctl render [--kind auto|xray|trojan|trojango] --output <file|-> [--tmp <file>] [--settings <json>]\n\
   xlctl render --webtest-node <N> --port <P> --output <file|-> [--log <path>] [--settings <json>]\n\
   xlctl webtest [--node <N>] [--url <url>] [--jobs <n>] [--no-dbus] [--settings <json>] [--xray-bin <path>]\n\
@@ -81,6 +83,34 @@ fn cmd_parse_link(args: &[String]) -> Result<(), String> {
     }
     print!("{}", out);
     Ok(())
+}
+
+fn cmd_json_server(args: &[String]) -> Result<(), String> {
+    let path = args
+        .first()
+        .ok_or_else(|| "usage: xlctl json-server <file|->".to_string())?;
+    let text = if path == "-" {
+        let mut s = String::new();
+        std::io::Read::read_to_string(&mut std::io::stdin(), &mut s)
+            .map_err(|e| format!("read stdin: {}", e))?;
+        s
+    } else {
+        fs::read_to_string(path).map_err(|e| format!("read {}: {}", path, e))?
+    };
+    let parsed = nodejson::extract_server(&text);
+    match &parsed {
+        Ok((protocol, server)) => {
+            println!("node_protocol={}", sh_quote(protocol));
+            println!("node_server={}", sh_quote(server));
+            Ok(())
+        }
+        Err(e) => {
+            // Keep the shell contract valid even on malformed JSON.
+            println!("node_protocol=''");
+            println!("node_server=''");
+            Err(e.clone())
+        }
+    }
 }
 
 fn cmd_render(args: &[String]) -> Result<(), String> {
@@ -341,6 +371,7 @@ fn main() {
             Ok(())
         }
         "parse-link" => cmd_parse_link(&args[1..]),
+        "json-server" => cmd_json_server(&args[1..]),
         "render" => cmd_render(&args[1..]),
         "webtest" => cmd_webtest(&args[1..]),
         "rules" => cmd_rules(&args[1..]),

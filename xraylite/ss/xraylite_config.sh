@@ -577,29 +577,10 @@ get_fingerprint(){
 
 resolve_node_ip4json(){	
 	
-	# 检测用户json的服务器ip地址
-		node_protocol=$(cat "$V2RAY_CONFIG_FILE" | jq -r .outbounds[0].protocol)
-		case $node_protocol in
-		vmess)
-			node_server=$(cat "$V2RAY_CONFIG_FILE" | jq -r .outbounds[0].settings.vnext[0].address)
-			;;
-		vless)
-			node_server=$(cat "$V2RAY_CONFIG_FILE" | jq -r .outbounds[0].settings.vnext[0].address)
-			;;			
-		socks)
-			node_server=$(cat "$V2RAY_CONFIG_FILE" | jq -r .outbounds[0].settings.servers[0].address)
-			;;
-		trojan)
-			node_server=$(cat "$V2RAY_CONFIG_FILE" | jq -r .outbounds[0].settings.servers[0].address)
-			;;
-		xraylite)
-			node_server=$(cat "$V2RAY_CONFIG_FILE" | jq -r .outbounds[0].settings.servers[0].address)
-			;;
-		*)
-			node_server=""
-			;;
-		esac
-
+	# 检测用户json的服务器ip地址（xlctl 替代 jq，输出 node_protocol / node_server）
+		node_protocol=""
+		node_server=""
+		eval "$(/koolshare/bin/xlctl json-server "$V2RAY_CONFIG_FILE" 2>/dev/null || true)"
 		if [ -n "$node_server" -a "$node_server" != "null" ];then
 			IFIP_VS=`echo $node_server|grep -E "([0-9]{1,3}[\.]){3}[0-9]{1,3}|:"`
 			if [ -n "$IFIP_VS" ];then

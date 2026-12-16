@@ -3,13 +3,14 @@
 XrayLite 控制面 Rust 工具（单文件静态二进制，无 C 依赖，仅 `serde_json` + `base64`）。
 把原先分散在 3 个 shell 脚本里、最易出错的 JSON/URL/base64、进程编排和规则拼接逻辑收敛到一个可单测的 CLI。
 
-当前版本：`xlctl 0.1.0`；发布二进制 `xraylite/bin/xlctl` 为 UPX 3.94 `--lzma -9` 压缩版（674,100 → 288,120 字节，42.7%）。
+当前版本：`xlctl 0.1.0`；发布二进制 `xraylite/bin/xlctl` 为 UPX 3.94 `--lzma -9` 压缩版（678,636 → 289,848 字节，42.7%）。
 
 ## 能力总览（P0–P3）
 
 | 优先级 | 子命令 | 替代的原 shell 逻辑 | 接入位置 |
 |---|---|---|---|
 | P0 | `parse-link` | `xraylite_online_update.sh` 中 `get_vmess_config` / `get_vless_config` / `get_trojan_config` 的链接解析 | `online_update.sh` 三个 `get_*_config` 函数仅保留 `eval` 包装与原有入库/去重逻辑 |
+| P0 | `json-server` | `xraylite_config.sh` 中 `resolve_node_ip4json` 读取自定义 JSON 节点协议与服务器地址（原 6 处 `jq -r`） | `resolve_node_ip4json` 调用 `eval "$(xlctl json-server "$V2RAY_CONFIG_FILE")"`，插件彻底移除 `jq` 依赖 |
 | P0 | `render` | `xraylite_config.sh` 的 `create_v2ray_json` / `create_trojan_json` / `create_trojango_json` 约 600 行 heredoc JSON 拼接 | 三个函数改为调用 `xlctl render --kind ...`，仍保留 `xray -test` 校验 |
 | P1 | `webtest` | `xraylite_webtest.sh` 约 800 行（临时配置、端口等待、进程起停、4 次 curl 探测、评分、清理） | `xraylite_webtest.sh` 只留 source、flock 与 `exec xlctl webtest` |
 | P2 | `rules nat-base` | `apply_nat_rules()` 中 nat/mangle 基础链与策略路由部分 | `apply_nat_rules` 通过 `eval "$(xlctl rules nat-base [--mangle])"` 执行 |
@@ -24,7 +25,7 @@ XrayLite 控制面 Rust 工具（单文件静态二进制，无 C 依赖，仅 `
 
 ```sh
 cd xraylite-plugin/xlctl
-cargo test                       # 21 个单元测试（host）
+cargo test                       # 25 个单元测试（host）
 ./build-arm.sh                   # target/armv7-unknown-linux-musleabi/release/xlctl
 ./build-arm.sh --upx             # 额外生成 xlctl.upx（UPX 3.94 --lzma -9）
 ```
@@ -59,6 +60,20 @@ eval "$_link_out"
 ```
 
 测试样例见 `src/links.rs` 的 `tests`（VLESS xhttp/reality/IPv6、VMess、Trojan）。
+
+### 1b. `json-server <file|->`
+
+读取用户自定义 Xray JSON（`type=3 && use_json=1`），输出可直接 `eval` 的 shell 赋值：
+
+```sh
+eval "$(/koolshare/bin/xlctl json-server "$V2RAY_CONFIG_FILE" 2>/dev/null || true)"
+# node_protocol='vless'
+# node_server='example.com'
+```
+
+- 等价于原脚本中的 `jq -r .outbounds[0].protocol` 与按协议读取 `settings.vnext[0].address`（vmess/vless）或 `settings.servers[0].address`（socks/trojan/xraylite）；
+- 缺失字段输出空字符串（旧 jq 会输出 `null`）；非法 JSON 仍输出两个空赋值并返回非零，`|| true` 下 shell 变量被安全重置为空；
+- 支持 `<file>` 或 `-`（stdin）。插件已不再携带 `/koolshare/bin/jq`（原 120 KB），也不再在卸载时删除全局 `jq` 以避免影响其他插件。
 
 ### 2. `render`
 
@@ -173,6 +188,7 @@ xlctl watchdog [--once|--daemon] [--interval 60] [--cooldown 300] [--quiet] [--n
 | `src/store.rs` | 设置来源：`dbus list <prefix>` 一次性加载 + 敏感键（password/v2ray_json/dnsmasq）按需 `dbus get`；也支持 `--settings` JSON |
 | `src/util.rs` | base64（容忍 URL-safe/缺 padding/空白）、percent decode、shell 单引号转义、host 拆分、bool/数值转换 |
 | `src/links.rs` | `parse-link`：VMess/VLESS/Trojan 解析与测试 |
+| `src/nodejson.rs` | `json-server`：自定义 Xray JSON 协议/服务器地址提取与测试 |
 | `src/render.rs` | Xray 配置模型：运行态/测速、标准协议/自定义 JSON/xagg、Trojan/Trojan-Go、fragment；含测试 |
 | `src/netprobe.rs` | curl 封装（socks/direct）、webtest 评分算法、阈值与测试 |
 | `src/webtest.rs` | 测速编排：节点枚举、临时端口/配置/日志、xray 进程 guard、并发线程、dbus 结果写入 |
@@ -184,7 +200,7 @@ xlctl watchdog [--once|--daemon] [--interval 60] [--cooldown 300] [--quiet] [--n
 
 ## 扩展/修改提示
 
-- **新增/修改节点字段**：同时更新 `src/render.rs` 的字段读取与旧脚本的 dbus 字段名；运行态与 webtest 使用同一 `Scope`（Runtime=`xraylite_basic_<field>`，Node=`xraylite_conf_<field>_<N>`）。改完先加单元测试，再在路由器对比生成 JSON（`jq -S` 语义比对）与 `xray -test`。
+- **新增/修改节点字段**：同时更新 `src/render.rs` 的字段读取与旧脚本的 dbus 字段名；运行态与 webtest 使用同一 `Scope`（Runtime=`xraylite_basic_<field>`，Node=`xraylite_conf_<field>_<N>`）。改完先加单元测试，再在路由器对比生成 JSON（规范化后逐字段语义比对）与 `xray -test`。
 - **新增规则**：优先加到 `src/dnsplan.rs` / `src/rules.rs` 的纯函数并补测试；shell 只做执行/软链/日志。不要将实时 iptables 查询硬塞进规划器。
 - **新增上游/测速参数**：评分逻辑在 `src/netprobe.rs`；webtest 临时端口与清理在 `src/webtest.rs`。不要恢复固定 23458 端口。
 - **dbus 接口**：读取通过 `Store`；写状态/结果通过 `dbus_set`（`key=value` 单参数，自动处理空格）。敏感键识别在 `store.rs` 的 `is_secret_key`，如新增被 `dbus list` 隐藏的键需加入此函数，否则会读到空值。
@@ -194,7 +210,7 @@ xlctl watchdog [--once|--daemon] [--interval 60] [--cooldown 300] [--quiet] [--n
 
 - P2 规则规划器覆盖的是**静态可确定性规则**与 dnsmasq 配置文件内容；依赖实时系统状态的 ACL、KOOLPROXY/QOSO 插入、DNS 劫持、flush_nat 与软链仍由 shell 承担。
 - `status` 的 `--json` 输出格式目前未做兼容性承诺（供排障脚本使用）。
-- 本工具不修改 `xray` 配置语义之外的行为；`resolve_node_ip4json` 仍用 jq 做节点域名解析辅助。
+- 本工具不修改 `xray` 配置语义之外的行为；`resolve_node_ip4json` 已改用 `xlctl json-server`，插件不再依赖 `jq`。
 - 当前 `main` 已包含 xlctl 集成；**尚未推送 GitHub、未 bump 版本号/重新打包**（版本仍为 0.0.3，发布操作需单独确认）。
 
 ## 实机回归记录（R6300v2，2026-12-16）
@@ -203,6 +219,7 @@ xlctl watchdog [--once|--daemon] [--interval 60] [--cooldown 300] [--quiet] [--n
 - `rules nat-base [--mangle]`：重启前后 `iptables -S -t nat` / `mangle` 中 XRAYLITE 规则集合完全一致。
 - `rules dnsmasq`：`/tmp/wblist.conf` 与原文件 889 字节完全一致；dnsmasq 以 nobody 正常读取并重启。
 - `webtest`：脚本入口可带锁运行，node 1/3/4/5 分别得到 `4650 ms [D]`、`277 ms [S]`、`645 ms [A]`、`1945 ms [D]`；无残留临时文件或额外 xray 进程。
+- `json-server`：已移除 `/koolshare/bin/jq` 后重启插件与回归 DNS/节点测速，`resolve_node_ip4json` 的 vmess/vless/socks/trojan/xraylite/非法 JSON 分支输出均符合预期。
 - `health`/`status`：dbus 文本与旧格式一致，进程/端口探测正常。
 - `watchdog`：kill `xl_dns` 后自动检测并重启插件，恢复 xray/xl_dns 进程与 53 端口解析。
 - 原脚本已备份于路由器 `/tmp/xlctl_rollback/`（仅本次调试用，可随时清理）。

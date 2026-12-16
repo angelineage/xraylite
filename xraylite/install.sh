@@ -85,7 +85,7 @@ fi
 
 echo_date 清理旧文件
 # dnsmasq / koolbox / base64_encode / resolveip 已被取代，仅保留在清理列表中以删除旧版残留
-TARGET_BIN="base64_encode chinadns-ng dnsmasq https_dns_proxy jq koolbox resolveip xl_dns xlctl xlbox xray"
+TARGET_BIN="base64_encode chinadns-ng dnsmasq https_dns_proxy koolbox resolveip xl_dns xlctl xlbox xray"
 rm -rf /koolshare/xraylite/*
 rm -rf /koolshare/scripts/xraylite_*
 rm -rf /koolshare/webs/Module_xraylite*
