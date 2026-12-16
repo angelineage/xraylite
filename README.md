@@ -4,7 +4,7 @@
 
 ## 保留的能力
 
-* **内核**：Xray（唯一内核，v26.11.9，官方源码自编译 GOARM=5 静态内核）
+* **内核**：Xray（唯一内核，v26.6.1）
 * **协议**：VLESS、VMess、Trojan、Trojan-Go（均由 Xray 处理）
 * **传输**：TCP / WebSocket / HTTP/2 / gRPC / **XHTTP**（含 mode、extra）、XTLS Vision、Reality
 * **功能**：Xray 本地聚合（leastPing / roundRobin / random）、多链接订阅、VLESS/VMess/Trojan 订阅导入
@@ -21,13 +21,14 @@ SS/SSR 原生内核及其插件、Shadowsocks 2022 节点入口、KoolGame 专�
 
 | 文件 | 体积 | 解压后 | 作用 |
 |---|---|---|---|
-| `bin/xray` | 7,865.3 KB | 34.7 MB | 代理内核（Xray v26.11.9，官方源码自编译 `GOARM=5`，见 `xray_core/README.md`） |
+| `bin/xray` | 4,541.8 KB | 19.7 MB | 代理内核 |
 | `bin/xl_dns` | 562.6 KB | 1.4 MB | 自研 DNS 分流 + 内置 DoH（替代 ChinaDNS-NG 与 https_dns_proxy） |
 | `bin/xlctl` | 283.1 KB | 662.7 KB | 控制面工具（节点/订阅解析、配置渲染、测速编排、规则规划、健康看门狗，Rust） |
 | `bin/xlbox` | 34.9 KB | 65.4 KB | 自编译多合一工具，见下 |
 
-`xray` / `xlbox` / `xl_dns` / `xlctl` 经 **UPX 3.94 `--lzma -9`** 压缩（`xray`：34,668,668 → 8,054,072 字节，23.23%；`xl_dns`：1,386,780 → 576,084 字节，41.5%；`xlctl`：678,636 → 289,848 字节，42.7%）。原 `jq` 已移除，自定义 JSON 节点识别由 `xlctl json-server` 完成。UPX 5.3.1 实测在本机 2.6.36 可运行，但同一内核压出 8,056,096 字节反而略大于 3.94，仍统一用 3.94。早期 5.0 的 stub 需要 `memfd_create()` 或 `/dev/shm`+`O_TMPFILE`，2.6.36 内核都没有，会报
-`UPX-5.0 wants memfd_create(), or needs /dev/shm`；3.94 的 LZMA 在本机长期验证稳定，继续作为默认打包工具。
+`xray` / `xlbox` / `xl_dns` / `xlctl` 经 **UPX 3.94 `--lzma -9`** 压缩（`xl_dns`：1,386,780 → 576,084 字节，41.5%；`xlctl`：678,636 → 289,848 字节，42.7%）。原 `jq` 已移除，自定义 JSON 节点识别由 `xlctl json-server` 完成。不能改用 UPX 4/5：新版的 stub 需要 `memfd_create()` 或
+`/dev/shm`+`O_TMPFILE`，2.6.36 内核都没有，压出来的程序会直接报
+`UPX-5.0 wants memfd_create(), or needs /dev/shm`。3.94 的 LZMA 在本机实测可正常运行。
 
 ## xl_dns（DNS 分流 + DoH）
 
