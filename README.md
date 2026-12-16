@@ -1,4 +1,4 @@
-# XrayLite 0.0.2 — 轻量 Xray 插件 for koolshare Merlin 380 ARM
+# XrayLite 0.0.3 — 轻量 Xray 插件 for koolshare Merlin 380 ARM
 
 基于 fancyss_arm380 精简重构：**仅保留 Xray 内核**，移除 SS / SSR / KoolGame / NaiveProxy / Hysteria2 / AnyTLS / haproxy 负载均衡等全部非 Xray 组件。
 
@@ -8,14 +8,14 @@
 * **协议**：VLESS、VMess、Trojan、Trojan-Go（均由 Xray 处理）
 * **传输**：TCP / WebSocket / HTTP/2 / gRPC / **XHTTP**（含 mode、extra）、XTLS Vision、Reality
 * **功能**：Xray 本地聚合（leastPing / roundRobin / random）、多链接订阅、VLESS/VMess/Trojan 订阅导入
-* **DNS**：ChinaDNS-NG + DoH（默认）或纯 DoH；保留 dnsmasq 域名分流。
+* **DNS**：`xl_dns`（Rust 单二进制，分流 + DoH，默认）或纯 DoH；保留 dnsmasq 域名分流与逐域名例外。
 * **分流**：gfwlist / chnroute / 大陆白名单 / 全局 / 回国模式、访问控制、DNS 劫持
 
 ## 已移除
 
 SS/SSR 原生内核及其插件、Shadowsocks 2022 节点入口、KoolGame 专用通道、KCPTUN / UDPspeeder / UDP2raw、HAProxy 负载均衡页、NaiveProxy / Hysteria2 / AnyTLS / Trojan-Go 独立二进制及历史版本回滚。Xray 本地聚合与游戏模式的 UDP 分流仍保留。
 
-> 旧的国外 DNS 方案会在插件启动时迁移到 ChinaDNS-NG + DoH。
+> 旧的国外 DNS 方案会在插件启动时迁移到 `xl_dns` 分流 + DoH。
 
 ## 内置组件
 
@@ -23,13 +23,21 @@ SS/SSR 原生内核及其插件、Shadowsocks 2022 节点入口、KoolGame 专�
 |---|---|---|---|
 | `bin/xray` | 4,541.8 KB | 19.7 MB | 代理内核 |
 | `bin/jq` | 120.0 KB | 333.7 KB | JSON 解析（节点导入 / 测试 / 订阅） |
-| `bin/https_dns_proxy` | 97.2 KB | 278.0 KB | DoH 客户端（唯一能经 socks 代理访问 DoH 的组件） |
-| `bin/chinadns-ng` | 88.5 KB | 212.3 KB | DNS 分流与防污染 |
+| `bin/xl_dns` | 1,354.3 KB | 1.4 MB | 自研 DNS 分流 + 内置 DoH（替代 ChinaDNS-NG 与 https_dns_proxy） |
 | `bin/xlbox` | 34.9 KB | 65.4 KB | 自编译多合一工具，见下 |
 
-全部经 **UPX 3.94 `--lzma -9`** 压缩。不能改用 UPX 4/5：新版的 stub 需要 `memfd_create()` 或
+`xray` / `jq` / `xlbox` 经 **UPX 3.94 `--lzma -9`** 压缩；`xl_dns` 为 Rust 静态二进制未压缩。不能改用 UPX 4/5：新版的 stub 需要 `memfd_create()` 或
 `/dev/shm`+`O_TMPFILE`，2.6.36 内核都没有，压出来的程序会直接报
 `UPX-5.0 wants memfd_create(), or needs /dev/shm`。3.94 的 LZMA 在本机实测可正常运行。
+
+## xl_dns（DNS 分流 + DoH）
+
+源码位于 `xl_dns/`（Rust，静态单文件，运行期无额外依赖）。插件在启动时生成 `/tmp/xl_dns.json`，由一个 `xl_dns` 进程同时承担：
+
+- 方案 10「分流 + DoH」：`cdn.txt` / `gfwlist.txt` 名单分流，未命中域名双查国内上游与 DoH，按 `chnroute` 判定；支持答案缓存 / 判定缓存 / stale 兜底、AAAA 过滤。
+- 方案 6「纯 DoH」：全部查询转发到所选 DoH。
+- DoH 可经 `socks5h://127.0.0.1:23456`（Xray SOCKS）出站，并可注入 ECS（节点 IP/16）；旧版保存的 `/resolve?` JSON 地址会自动映射到同服务的 `/dns-query`。
+- 已移除旧的 `chinadns-ng`、`https_dns_proxy` 二进制；配置文件格式与 k3xray 复用要点见 `xl_dns/README.md`。
 
 ## xlbox applet 清单
 
@@ -61,6 +69,11 @@ upx-3.94 --lzma -9 -o bin/xlbox xlbox
 支持机型：RT-AC56U / AC68U / AC66U-B1 / AC1900P / AC87U / AC88U / AC3100 / AC3200 / AC5300；Netgear R6300V2 / R6400 / R6900 / R7000 / R8000 / R8500；Linksys EA6200~EA6900；华为 WS880。
 
 ## 更新记录
+
+### 0.0.3
+- 新增 `xl_dns`（Rust）：合并原 `chinadns-ng` + `https_dns_proxy`，一个进程支持「分流+DoH」(10) 与「纯 DoH」(6)；移除两个旧二进制与 7913/1055 双进程链路。
+- 国内 DNS / 节点解析 DNS 菜单移除 114、CNNIC 选项（旧值自动迁移到阿里 DNS）；运营商自动获取直接采用上游下发地址（不过滤私有地址）。
+- DoH 默认端点改为 RFC8484 `/dns-query`，代理/ECS 语义保持不变；DNS 分流配置为 `xl_dns` 预留 k3xray 兼容（独立 JSON 配置、可监听 LAN、per-list ipset 写入）。
 
 ### 0.0.2
 - 修复：定时重启与“重启触发动作”变量名不一致导致功能不生效，并兼容旧键迁移。

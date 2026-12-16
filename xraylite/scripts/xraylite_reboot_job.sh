@@ -77,30 +77,25 @@ get_server_resolver(){
 	RESOLVER=""
 	case "$xraylite_basic_server_resolver" in
 	1)
-		# 与运行时一致：运营商DNS【自动获取】（wan0_dns 中第一个非保留地址）
+		# 与运行时一致：运营商DNS【自动获取】，上游下发什么就用什么（不过滤私有地址）
 		local _d
 		for _d in $(nvram get wan0_dns 2>/dev/null | tr ' ' '\n'); do
 			case "$_d" in ''|0.0.0.0|127.0.0.1) continue;; esac
 			echo "$_d" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$' || continue
-			echo "$_d" | grep -Eq '^(10\.|127\.|169\.254\.|172\.(1[6-9]|2[0-9]|3[01])\.|192\.168\.)' && continue
 			RESOLVER="$_d"
 			break
 		done
-		[ -z "$RESOLVER" ] && RESOLVER="114.114.114.114"
+		[ -z "$RESOLVER" ] && RESOLVER="223.5.5.5"
 	;;
 	2) RESOLVER="223.5.5.5" ;;
 	3) RESOLVER="223.6.6.6" ;;
-	4) RESOLVER="114.114.114.114" ;;
-	5) RESOLVER="114.114.115.115" ;;
-	6) RESOLVER="1.2.4.8" ;;
-	7) RESOLVER="210.2.4.8" ;;
 	8) RESOLVER="117.50.11.11" ;;
 	9) RESOLVER="117.50.22.22" ;;
 	10) RESOLVER="180.76.76.76" ;;
 	11) RESOLVER="119.29.29.29" ;;
 	13) RESOLVER="8.8.8.8" ;;
-	12) [ -n "$xraylite_basic_server_resolver_user" ] && RESOLVER="$xraylite_basic_server_resolver_user" || RESOLVER="114.114.114.114" ;;
-	*) RESOLVER="114.114.114.114" ;;
+	12) [ -n "$xraylite_basic_server_resolver_user" ] && RESOLVER="$xraylite_basic_server_resolver_user" || RESOLVER="223.5.5.5" ;;
+	*) RESOLVER="223.5.5.5" ;;
 	esac
 	echo $RESOLVER
 }

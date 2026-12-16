@@ -21,11 +21,8 @@ ISP_DNS2=$(nvram get wan0_dns|sed 's/ /\n/g'|grep -v 0.0.0.0|grep -v 127.0.0.1|s
 IFIP_DNS1=`echo $ISP_DNS1|grep -E "([0-9]{1,3}[\.]){3}[0-9]{1,3}|:"`
 IFIP_DNS2=`echo $ISP_DNS2|grep -E "([0-9]{1,3}[\.]){3}[0-9]{1,3}|:"`
 
-# 取上游（WAN DHCP）下发的第一个可用 IPv4，作为"运营商DNS【自动获取】"。
-# 不使用 chnroute 过滤：部分运营商下发的是承载网内部地址（如江苏电信 192.18.1.11），
-# 这类地址不在 APNIC 中国大陆公网段里，会被 ipset test chnroute 误判为"非国内"而跳过，
-# 结果落到列表里更靠后的公共 DNS 上，与"自动获取"的语义不符；个别内网服务
-#（如 dmp.jsjy1.com）只有承载网 DNS 才能解析出正确地址。
+# 取上游（WAN DHCP）下发的第一个可用 IPv4，作为“运营商DNS【自动获取】”。
+# 上游下发什么就用什么：不过滤私有地址（例如二级路由下发的 192.168.x.1 / 10.x 也可用）。
 get_isp_dns(){
 	local _d
 	for _d in $(nvram get wan0_dns | tr ' ' '\n'); do
@@ -33,7 +30,6 @@ get_isp_dns(){
 		[ "$_d" == "0.0.0.0" ] && continue
 		[ "$_d" == "127.0.0.1" ] && continue
 		echo "$_d" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$' || continue
-		echo "$_d" | grep -Eq '^(10\.|127\.|169\.254\.|172\.(1[6-9]|2[0-9]|3[01])\.|192\.168\.)' && continue
 		echo "$_d"
 		return 0
 	done
@@ -101,24 +97,21 @@ get_wan0_cidr(){
 }
 
 get_server_resolver(){
+	RESOLVER=""
 	if [ "$xraylite_basic_server_resolver" == "1" ];then
-		[ -n "$ISP_DNS_AUTO" ] && RESOLVER="$ISP_DNS_AUTO" || RESOLVER="114.114.114.114"
+		[ -n "$ISP_DNS_AUTO" ] && RESOLVER="$ISP_DNS_AUTO" || RESOLVER="223.5.5.5"
 	fi
 	[ "$xraylite_basic_server_resolver" == "2" ] && RESOLVER="223.5.5.5"
 	[ "$xraylite_basic_server_resolver" == "3" ] && RESOLVER="223.6.6.6"
-	[ "$xraylite_basic_server_resolver" == "4" ] && RESOLVER="114.114.114.114"
-	[ "$xraylite_basic_server_resolver" == "5" ] && RESOLVER="114.114.115.115"
-	[ "$xraylite_basic_server_resolver" == "6" ] && RESOLVER="1.2.4.8"
-	[ "$xraylite_basic_server_resolver" == "7" ] && RESOLVER="210.2.4.8"
 	[ "$xraylite_basic_server_resolver" == "8" ] && RESOLVER="117.50.11.11"
 	[ "$xraylite_basic_server_resolver" == "9" ] && RESOLVER="117.50.22.22"
 	[ "$xraylite_basic_server_resolver" == "10" ] && RESOLVER="180.76.76.76"
 	[ "$xraylite_basic_server_resolver" == "11" ] && RESOLVER="119.29.29.29"
 	[ "$xraylite_basic_server_resolver" == "13" ] && RESOLVER="8.8.8.8"
 	[ "$xraylite_basic_server_resolver" == "12" ] && {
-		[ -n "$xraylite_basic_server_resolver_user" ] && RESOLVER="$xraylite_basic_server_resolver_user" || RESOLVER="114.114.114.114"
+		[ -n "$xraylite_basic_server_resolver_user" ] && RESOLVER="$xraylite_basic_server_resolver_user" || RESOLVER="223.5.5.5"
 	}
-	[ -z "$RESOLVER" ] && RESOLVER="114.114.114.114"
+	[ -z "$RESOLVER" ] && RESOLVER="223.5.5.5"
 	echo $RESOLVER
 }
 
@@ -186,16 +179,19 @@ kill_process(){
 			killall $_old_proc >/dev/null 2>&1
 		fi
 	done
-	chinadnsNG_process=$(pidof chinadns-ng)
-	if [ -n "$chinadnsNG_process" ]; then
-		echo_date 关闭chinadns-ng进程...
-		killall chinadns-ng >/dev/null 2>&1
+	xl_dns_process=$(pidof xl_dns)
+	if [ -n "$xl_dns_process" ]; then
+		echo_date 关闭xl_dns进程...
+		killall xl_dns >/dev/null 2>&1
+		[ -n "$(pidof xl_dns)" ] && kill -9 $xl_dns_process >/dev/null 2>&1
 	fi
-	https_dns_proxy_process=`pidof https_dns_proxy`
-	if [ -n "$https_dns_proxy_process" ];then 
-		echo_date 关闭https_dns_proxy进程...
-		killall https_dns_proxy >/dev/null 2>&1
-	fi
+	# 清理旧版本 DNS 组件残留（升级后首次启动）
+	for _old_dns in chinadns-ng https_dns_proxy; do
+		if pidof $_old_dns >/dev/null 2>&1; then
+			echo_date 关闭旧版DNS残留进程:$_old_dns...
+			killall $_old_dns >/dev/null 2>&1
+		fi
+	done
 }
 
 # ================================= 启动前准备 ============================
@@ -255,118 +251,146 @@ get_type_name() {
 
 get_dns_name() {
 	case "$1" in
-		6) echo "DoH" ;;
-		10) echo "ChinaDNS-NG+DoH" ;;
-		*) echo "ChinaDNS-NG+DoH" ;;
+		6) echo "xl_dns 纯 DoH" ;;
+		10) echo "xl_dns 分流+DoH" ;;
+		*) echo "xl_dns 分流+DoH" ;;
 	esac
 }
 
 
 normalize_dns_plan(){
 	# 在生成 Xray 和 dnsmasq 配置前统一旧方案，避免重复占用 DNS 端口。
-	# DNS 方案仅保留 ChinaDNS-NG+DoH(10) 与纯 DoH(6)。
+	# DNS 方案仅保留 xl_dns 分流+DoH(10) 与 xl_dns 纯 DoH(6)。
 	# 旧方案统一迁移到 10，避免残留进程与失效的 UDP 链路（XHTTP 不支持 UDP）
 	case "$xraylite_foreign_dns" in
 		6|10) ;;
 		*)
-			echo_date "旧DNS方案[$xraylite_foreign_dns]已废弃，自动迁移到 ChinaDNS-NG+DoH"
+			echo_date "旧DNS方案[$xraylite_foreign_dns]已废弃，自动迁移到 xl_dns 分流+DoH"
 			xraylite_foreign_dns="10"
 			dns_plan_migrated=1
 			dbus set xraylite_foreign_dns="10"
 			;;
 	esac
+	# 国内 DNS / 节点域名解析 DNS 菜单已移除 114、CNNIC 选项，旧值迁移到阿里 DNS
+	case "$xraylite_dns_china" in
+		4|5|6|7)
+			echo_date "国内DNS选项[$xraylite_dns_china]已移除，自动切换为阿里DNS(223.5.5.5)"
+			xraylite_dns_china="2"
+			dbus set xraylite_dns_china="2"
+		;;
+	esac
+	case "$xraylite_basic_server_resolver" in
+		4|5|6|7)
+			echo_date "节点解析DNS选项[$xraylite_basic_server_resolver]已移除，自动切换为阿里DNS(223.5.5.5)"
+			xraylite_basic_server_resolver="2"
+			dbus set xraylite_basic_server_resolver="2"
+		;;
+	esac
 }
 
 start_dns(){
-	# DoH 公共参数（方案6 / 方案10 共用）
-	if [ "$xraylite_foreign_dns" == "6" ] || [ "$xraylite_foreign_dns" == "10" ];then
-		# EDNS Client Subnet 标签
+	# xl_dns：合并原 chinadns-ng + https_dns_proxy（Rust 单二进制，方案10=分流+DoH，方案6=纯DoH）
+	if [ "$xraylite_foreign_dns" == "6" ] || [ "$xraylite_foreign_dns" == "10" ]; then
+		# ECS：取节点服务器 IP/16（若节点 IP 在 chnroute 内则回退 8.8.8.8）
 		if [ -n "$xraylite_basic_server_ip" ];then
 			ipset test chnroute $xraylite_basic_server_ip > /dev/null 2>&1
 			if [ "$?" != "0" ];then xraylite_real_server_ip="$xraylite_basic_server_ip"; else xraylite_real_server_ip="8.8.8.8"; fi
 		else
 			xraylite_real_server_ip="8.8.8.8"
 		fi
-		# DoH URL：优先用输入的，否则按预设回退
+		# DoH 地址：优先用输入的，否则按预设回退（RFC8484 /dns-query 端点）
 		DOH_PRIMARY="${xraylite_doh_primary}"
 		if [ -z "$DOH_PRIMARY" ];then
 			case "${xraylite_doh_preset}" in
-				google)   DOH_PRIMARY="https://dns.google/resolve?";;
-				quad9)    DOH_PRIMARY="https://dns.quad9.net:5053/dns-query?ct=application/dns-json&";;
-				adguard)  DOH_PRIMARY="https://dns.adguard-dns.com/resolve?";;
-				*)        DOH_PRIMARY="https://cloudflare-dns.com/dns-query?ct=application/dns-json&";;
+				google)   DOH_PRIMARY="https://dns.google/dns-query";;
+				quad9)    DOH_PRIMARY="https://dns.quad9.net/dns-query";;
+				adguard)  DOH_PRIMARY="https://dns.adguard-dns.com/dns-query";;
+				*)        DOH_PRIMARY="https://cloudflare-dns.com/dns-query";;
 			esac
 		fi
-		# 是否走 socks 代理
-		DOH_PROXY_OPT=""
-		[ "$xraylite_doh_via_proxy" != "0" ] && DOH_PROXY_OPT="-t socks5h://127.0.0.1:23456"
-		# ECS 选项
-		DOH_ECS_OPT=""
-		[ "$xraylite_doh_ecs" == "1" ] && [ -n "$xraylite_real_server_ip" ] && DOH_ECS_OPT="-e $xraylite_real_server_ip/16"
-		DOH_BOOT="-b 223.5.5.5,119.29.29.29,8.8.8.8,1.1.1.1"
-	fi
-
-	# start chinadns-ng（新版 2025.08.09：内置缓存 / stale / 判定缓存）
-	if [ "$xraylite_foreign_dns" == "10" ]; then
-		echo_date "开启DoH作为 chinadns-ng 国外上游：${DOH_PRIMARY}"
-		https_dns_proxy -u nobody -p 1055 $DOH_BOOT $DOH_ECS_OPT -r "$DOH_PRIMARY" $DOH_PROXY_OPT -d >/dev/null 2>&1
-		sed -e '/^server=/d' -e 's/ipset=\/\.//g' -e 's/\/gfwlist//g' /koolshare/xraylite/rules/gfwlist.conf > /tmp/gfwlist.txt
-
-		NG_OPTS=""
-		[ "$xraylite_chinadnsng_noipv6" != "0" ] && NG_OPTS="$NG_OPTS -N"
-		[ "$xraylite_chinadnsng_chnfirst" != "0" ] && NG_OPTS="$NG_OPTS -M"
-		[ "$xraylite_chinadnsng_reuseport" == "1" ] && NG_OPTS="$NG_OPTS -r"
-		[ "$xraylite_chinadnsng_noip" == "1" ] && NG_OPTS="$NG_OPTS -n"
-		# 检测二进制是否支持内置缓存（2025+ 版本）；旧版传 --cache 会 Bus error
-		NG_VER=$(chinadns-ng -V 2>&1 | head -1)
-		NG_HAS_CACHE=0
-		echo "$NG_VER" | grep -qE "202[0-9]|v1\.1|cache" && NG_HAS_CACHE=1
-		if [ "$NG_HAS_CACHE" == "0" ]; then
-			echo_date "chinadns-ng 版本($NG_VER)不支持内置缓存参数，使用兼容模式"
+		# 旧版保存的 JSON API 地址映射到同服务的 wireformat 端点
+		case "$DOH_PRIMARY" in
+			"https://dns.google/resolve?"|"https://dns.google/resolve") DOH_PRIMARY="https://dns.google/dns-query";;
+			"https://dns.quad9.net:5053/dns-query?ct=application/dns-json&"|"https://dns.quad9.net:5053/dns-query?ct=application/dns-json") DOH_PRIMARY="https://dns.quad9.net/dns-query";;
+			"https://dns.adguard-dns.com/resolve?"|"https://dns.adguard-dns.com/resolve") DOH_PRIMARY="https://dns.adguard-dns.com/dns-query";;
+			"https://cloudflare-dns.com/dns-query?ct=application/dns-json&"|"https://cloudflare-dns.com/dns-query?ct=application/dns-json") DOH_PRIMARY="https://cloudflare-dns.com/dns-query";;
+		esac
+		DOH_URL_JSON=$(printf '%s' "$DOH_PRIMARY" | sed 's/\\/\\\\/g; s/"/\\"/g')
+		TRUST_EXTRA=""
+		[ "$xraylite_doh_via_proxy" != "0" ] && TRUST_EXTRA="$TRUST_EXTRA, \"proxy\": \"socks5h://127.0.0.1:23456\""
+		if [ "$xraylite_doh_ecs" == "1" ] && [ -n "$xraylite_real_server_ip" ]; then
+			TRUST_EXTRA="$TRUST_EXTRA, \"ecs\": \"${xraylite_real_server_ip}/16\""
 		fi
-		# 默认域名标签
-		NG_TAG="${xraylite_chinadnsng_default_tag:-none}"
-		case "$NG_TAG" in chn|gfw) NG_OPTS="$NG_OPTS -d $NG_TAG" ;; esac
-		# 内置 DNS 缓存（仅新版支持）
-		if [ "$NG_HAS_CACHE" == "1" ]; then
-		NG_CACHE="${xraylite_chinadnsng_cache:-4096}"
-		case "$NG_CACHE" in ''|*[!0-9]*) NG_CACHE=4096 ;; esac
-		[ "$NG_CACHE" -gt 0 ] 2>/dev/null && NG_OPTS="$NG_OPTS --cache $NG_CACHE"
-		# stale 缓存
-		NG_STALE="${xraylite_chinadnsng_cache_stale:-3600}"
-		case "$NG_STALE" in ''|*[!0-9]*) NG_STALE=3600 ;; esac
-		[ "$NG_STALE" -gt 0 ] 2>/dev/null && NG_OPTS="$NG_OPTS --cache-stale $NG_STALE"
-		# 判定缓存
-		NG_VCACHE="${xraylite_chinadnsng_verdict_cache:-4096}"
-		case "$NG_VCACHE" in ''|*[!0-9]*) NG_VCACHE=4096 ;; esac
-		[ "$NG_VCACHE" -gt 0 ] 2>/dev/null && NG_OPTS="$NG_OPTS --verdict-cache $NG_VCACHE"
-		# 缓存预刷新阈值
-		NG_REFRESH="${xraylite_chinadnsng_cache_refresh:-0}"
-		case "$NG_REFRESH" in ''|*[!0-9]*) NG_REFRESH=0 ;; esac
-		[ "$NG_REFRESH" -gt 0 ] 2>/dev/null && NG_OPTS="$NG_OPTS --cache-refresh $NG_REFRESH"
-		# 上游超时（1-60）
-		NG_TIMEOUT="${xraylite_chinadnsng_timeout:-5}"
-		case "$NG_TIMEOUT" in ''|*[!0-9]*) NG_TIMEOUT=5 ;; esac
-		[ "$NG_TIMEOUT" -lt 1 ] 2>/dev/null && NG_TIMEOUT=1
-		[ "$NG_TIMEOUT" -gt 60 ] 2>/dev/null && NG_TIMEOUT=60
-		NG_OPTS="$NG_OPTS -o $NG_TIMEOUT"
-		# 重复次数（新版上限 5）
-		NG_REPEAT="${xraylite_chinadnsng_repeat:-1}"
-		case "$NG_REPEAT" in ''|*[!0-9]*) NG_REPEAT=1 ;; esac
-		[ "$NG_REPEAT" -lt 1 ] 2>/dev/null && NG_REPEAT=1
-		[ "$NG_REPEAT" -gt 5 ] 2>/dev/null && NG_REPEAT=5
-		NG_OPTS="$NG_OPTS -p $NG_REPEAT"
-		fi
-		echo_date "启动 chinadns-ng：国内DNS ${CDN}#${DNSC_PORT} | 国外DNS 127.0.0.1#1055(DoH) | 参数:${NG_OPTS}"
-		chinadns-ng ${NG_OPTS} -l ${DNSF_PORT} -c ${CDN}#${DNSC_PORT} -t 127.0.0.1#1055 -g /tmp/gfwlist.txt -m /koolshare/xraylite/rules/cdn.txt >/dev/null 2>&1 &
 	fi
 
-	# start DoH（纯 DoH 方案）
-	if [ "$xraylite_foreign_dns" == "6" ];then
-		echo_date "开启DoH(https_dns_proxy)，用于dns解析..."
-		echo_date "DoH 服务器：${DOH_PRIMARY}"
-		https_dns_proxy -u nobody -p 7913 $DOH_BOOT $DOH_ECS_OPT -r "$DOH_PRIMARY" $DOH_PROXY_OPT -d >/dev/null 2>&1
+	# 公共参数（沿用原 ChinaDNS-NG 设置项）
+	NG_TAG="${xraylite_chinadnsng_default_tag:-none}"
+	case "$NG_TAG" in chn|gfw|none) ;; *) NG_TAG="none" ;; esac
+	NG_NOIPV6=0; [ "$xraylite_chinadnsng_noipv6" != "0" ] && NG_NOIPV6=1
+	NG_CHNFIRST=0; [ "$xraylite_chinadnsng_chnfirst" != "0" ] && NG_CHNFIRST=1
+	NG_NOIP=0; [ "$xraylite_chinadnsng_noip" == "1" ] && NG_NOIP=1
+	NG_CACHE="${xraylite_chinadnsng_cache:-4096}"
+	case "$NG_CACHE" in ''|*[!0-9]*) NG_CACHE=4096 ;; esac
+	NG_STALE="${xraylite_chinadnsng_cache_stale:-3600}"
+	case "$NG_STALE" in ''|*[!0-9]*) NG_STALE=3600 ;; esac
+	NG_VCACHE="${xraylite_chinadnsng_verdict_cache:-4096}"
+	case "$NG_VCACHE" in ''|*[!0-9]*) NG_VCACHE=4096 ;; esac
+	NG_TIMEOUT="${xraylite_chinadnsng_timeout:-5}"
+	case "$NG_TIMEOUT" in ''|*[!0-9]*) NG_TIMEOUT=5 ;; esac
+	[ "$NG_TIMEOUT" -lt 1 ] 2>/dev/null && NG_TIMEOUT=1
+	[ "$NG_TIMEOUT" -gt 60 ] 2>/dev/null && NG_TIMEOUT=60
+	NG_REPEAT="${xraylite_chinadnsng_repeat:-1}"
+	case "$NG_REPEAT" in ''|*[!0-9]*) NG_REPEAT=1 ;; esac
+	[ "$NG_REPEAT" -lt 1 ] 2>/dev/null && NG_REPEAT=1
+	[ "$NG_REPEAT" -gt 5 ] 2>/dev/null && NG_REPEAT=5
+	[ "$NG_CHNFIRST" == "1" ] && CHNFIRST_JSON=true || CHNFIRST_JSON=false
+	[ "$NG_NOIP" == "1" ] && NOIP_JSON=true || NOIP_JSON=false
+
+	# 分流名单（/tmp/gfwlist.txt 供 xl_dns 加载）
+	sed -e '/^server=/d' -e 's/ipset=\/\.//g' -e 's/\/gfwlist//g' /koolshare/xraylite/rules/gfwlist.conf > /tmp/gfwlist.txt
+
+	if [ "$xraylite_foreign_dns" == "6" ]; then
+		MODE="doh"
+		# 保持原 https_dns_proxy 行为：纯 DoH 不做 AAAA 过滤
+		NOIPV6_JSON=false
+	else
+		MODE="split"
+		[ "$NG_NOIPV6" == "1" ] && NOIPV6_JSON=true || NOIPV6_JSON=false
 	fi
+
+	echo_date "启动 xl_dns（${MODE}）：国内DNS ${CDN}#${DNSC_PORT} | DoH ${DOH_PRIMARY}"
+	rm -f /tmp/xl_dns.log
+	cat > /tmp/xl_dns.json <<EOF
+{
+  "mode": "$MODE",
+  "listen": ["127.0.0.1:${DNSF_PORT}"],
+  "timeout_ms": $((NG_TIMEOUT * 1000)),
+  "repeat": ${NG_REPEAT},
+  "no_ipv6": ${NOIPV6_JSON},
+  "no_ip_as_chn": ${NOIP_JSON},
+  "default_tag": "${NG_TAG}",
+  "cache_size": ${NG_CACHE},
+  "cache_stale": ${NG_STALE},
+  "verdict_cache_size": ${NG_VCACHE},
+  "verdict_ttl": 3600,
+  "chnlist_first": ${CHNFIRST_JSON},
+  "china_upstreams": [
+    {"url": "udp://${CDN}:${DNSC_PORT}"}
+  ],
+  "trust_upstreams": [
+    {"url": "${DOH_URL_JSON}"${TRUST_EXTRA}}
+  ],
+  "lists": [
+    {"tag": "chn", "file": "/koolshare/xraylite/rules/cdn.txt"},
+    {"tag": "gfw", "file": "/tmp/gfwlist.txt"}
+  ],
+  "chnroute_file": "/koolshare/xraylite/rules/chnroute.txt",
+  "bootstrap_dns": ["223.5.5.5", "119.29.29.29", "8.8.8.8", "1.1.1.1"],
+  "log_file": "/tmp/xl_dns.log",
+  "verbose": false
+}
+EOF
+	/koolshare/bin/xl_dns -c /tmp/xl_dns.json >/dev/null 2>&1 &
 }
 #--------------------------------------------------------------------------------------
 
@@ -382,32 +406,24 @@ detect_domain(){
 
 create_dnsmasq_conf(){
 	if [ "$xraylite_dns_china" == "1" ];then
-		if [ "$xraylite_basic_mode" == "6" ];then
-			# 使用回国模式的时候，ISP dns是国外的，所以这里直接用114取代
-			CDN="114.114.114.114"
+		if [ -n "$ISP_DNS_AUTO" ];then
+			CDN="$ISP_DNS_AUTO"
+			echo_date "运营商DNS自动获取：${CDN}"
 		else
-			if [ -n "$ISP_DNS_AUTO" ];then
-				CDN="$ISP_DNS_AUTO"
-				echo_date "运营商DNS自动获取：${CDN}"
-			else
-				CDN="114.114.114.114"
-				echo_date "未获取到可用的运营商DNS，回退到 ${CDN}"
-			fi
+			CDN="223.5.5.5"
+			echo_date "未获取到上游下发的运营商DNS，回退到 ${CDN}"
 		fi
 	fi
 	[ "$xraylite_dns_china" == "2" ] && CDN="223.5.5.5"
 	[ "$xraylite_dns_china" == "3" ] && CDN="223.6.6.6"
-	[ "$xraylite_dns_china" == "4" ] && CDN="114.114.114.114"
-	[ "$xraylite_dns_china" == "5" ] && CDN="114.114.115.115"
-	[ "$xraylite_dns_china" == "6" ] && CDN="1.2.4.8"
-	[ "$xraylite_dns_china" == "7" ] && CDN="210.2.4.8"
 	[ "$xraylite_dns_china" == "8" ] && CDN="117.50.11.11"
 	[ "$xraylite_dns_china" == "9" ] && CDN="117.50.22.22"
 	[ "$xraylite_dns_china" == "10" ] && CDN="180.76.76.76"
 	[ "$xraylite_dns_china" == "11" ] && CDN="119.29.29.29"
 	[ "$xraylite_dns_china" == "12" ] && {
-		[ -n "$xraylite_dns_china_user" ] && CDN="$xraylite_dns_china_user" || CDN="114.114.114.114"
+		[ -n "$xraylite_dns_china_user" ] && CDN="$xraylite_dns_china_user" || CDN="223.5.5.5"
 	}
+	[ -z "$CDN" ] && CDN="223.5.5.5"
 	# delete pre settings
 	rm -rf /tmp/xlcdn.conf
 	rm -rf /tmp/custom.conf
@@ -503,8 +519,8 @@ create_dnsmasq_conf(){
 	# 使用cdn.conf和gfwlist的策略
 	# cdn.conf的作用：cdn.conf内包含了4万多条国内的网站，基本包含了普通人的所有国内上网需求，使用cdn.conf会让里面指定的网站强制走中国DNS的解析
 	# gfwlist的主用：gfwlist内包含了已知的被墙网站，大部分人的翻墙需求（google, youtube, netflix, etc...），能得到满足，使用gfwlist会让里面指定的网站走国外的dns解析（墙内出去需要防污染，墙外进来直连即可）
-	# 1.1 在国内优先模式下（在墙内出去），dnsmasq的全局dns是中国的，所以不需要cdn.conf，此时对路由的dnsmasq的负担也较小，但是为了保证国外被墙的网站解析无污染，使用gfwlist来解析国外被墙网站（由 chinadns-ng 负责防污染解析），这样如果遇到gfwlist漏掉的，或者上普通未被墙的国外网站可能速度较慢；
-	# 1.2 在国内优先模式下（在墙外回来），dnsmasq的全局dns是中国的，所以不需要cdn.conf，此时对路由的dnsmasq的负担也较小，但是为了保证国外被墙的网站解析无污染，使用gfwlist来解析国外被墙网站（因为本来身在国外，直连国外当地dns即可，如果转发，则会让这些请求在国内vps上去做，导致污染，如果使用 chinadns-ng 过滤，则无需指定通过转发的），但是这样会导致很多国外网站的访问是从国内的vps发起的，导致一些国外网站的体验不好
+	# 1.1 在国内优先模式下（在墙内出去），dnsmasq的全局dns是中国的，所以不需要cdn.conf，此时对路由的dnsmasq的负担也较小，但是为了保证国外被墙的网站解析无污染，使用gfwlist来解析国外被墙网站（由 xl_dns 负责防污染解析），这样如果遇到gfwlist漏掉的，或者上普通未被墙的国外网站可能速度较慢；
+	# 1.2 在国内优先模式下（在墙外回来），dnsmasq的全局dns是中国的，所以不需要cdn.conf，此时对路由的dnsmasq的负担也较小，但是为了保证国外被墙的网站解析无污染，使用gfwlist来解析国外被墙网站（因为本来身在国外，直连国外当地dns即可，如果转发，则会让这些请求在国内vps上去做，导致污染，如果使用 xl_dns 过滤，则无需指定通过转发的），但是这样会导致很多国外网站的访问是从国内的vps发起的，导致一些国外网站的体验不好
 	
 	# 2.1 在国外优先的模式下（在墙内出去），dnsmasq的全局dns是国外的（此处需要使用防污染的软件来获得正确的dns），但是要保证国内的网站的解析效果，只好引入cdn.conf，此时路由的负担也会较大，这样国内的网站解析效果完全靠cdn.tx，一般来说能普通人的所有国内上网需求
 	# 2.2 在国外优先的模式下（在墙外回来），dnsmasq的全局dns是国外的（此处只需要直连国外当地的dns服务器即可！），但是要保证国内的网站的解析效果，只好引入cdn.conf，此时路由的负担也会较大，这样国内的网站解析效果完全靠cdn.conf，一般来说翻墙回来都是看国内影视剧和音乐等需要，cdn.conf应该能够满足。
@@ -512,7 +528,7 @@ create_dnsmasq_conf(){
 	# 总结
 	# 国内优先模式，使用gfwlist，不用cdn.conf，国内cdn好，国外cdn差，路由器负担小
 	# 国外优先模式：纯 DoH 方案用 cdn.conf 补充国内 CDN 解析
-	# ChinaDNS-NG+DoH 自带国内判定，无需 cdn.conf
+	# xl_dns 分流+DoH 自带国内判定，无需 cdn.conf
 
 	# 使用场景 
 	# 1.1 gfwlist模式：该模式的特点就是只有gfwlist内的网站走代理，所以dns部分也应该是相同的策略，即国内优先模式。
@@ -536,7 +552,7 @@ create_dnsmasq_conf(){
 		else
 			# 其它情况，均使用国外优先模式，以下区分是否加载cdn.conf
 			if [ "$xraylite_foreign_dns" == "10" ]; then
-				# chinadns-ng 自带 chnlist，所以也不需要cdn.conf
+				# xl_dns 自带 chnlist，所以也不需要cdn.conf
 				echo_date 自动判断dns解析使用国外优先模式...
 				echo_date 国外解析方案【$(get_dns_name $xraylite_foreign_dns)】自带国内cdn，无需加载cdn.conf，路由器开销小...
 			else

@@ -19,42 +19,28 @@ IFIP_DNS2=`echo $ISP_DNS2|grep -E "([0-9]{1,3}[\.]){3}[0-9]{1,3}|:"`
 
 perpare(){
 	if [ "$xraylite_dns_china" == "1" ];then
-		if [ "$xraylite_basic_mode" == "6" ];then
-				# 使用回国模式的时候，ISP dns是国外的，所以这里直接用114取代
-				CDN1="114.114.114.114"
+		# 直接采用上游（WAN DHCP）下发的 DNS，不过滤私有地址
+		if [ -n "$IFIP_DNS1" ];then
+			CDN1="$IFIP_DNS1"
 		else
-			# 直接采用运营商下发的 DNS。不再用 chnroute.txt 判定"是否国内"：
-			# 承载网内部地址（如江苏电信 192.18.1.11）不在公网段内，会被误判为国外而换成 114
-			if [ -n "$IFIP_DNS1" ];then
-				CDN1="$IFIP_DNS1"
-			else
-				CDN1="114.114.114.114"
-			fi
+			CDN1="223.5.5.5"
 		fi
-		if [ "$xraylite_basic_mode" == "6" ];then
-				# 使用回国模式的时候，ISP dns是国外的，所以这里直接用114取代
-				CDN2="114.114.115.115"
+		if [ -n "$IFIP_DNS2" ];then
+			CDN2="$IFIP_DNS2"
 		else
-			if [ -n "$IFIP_DNS2" ];then
-				CDN2="$IFIP_DNS2"
-			else
-				CDN2="114.114.115.115"
-			fi
+			CDN2="119.29.29.29"
 		fi
 	fi
 	[ "$xraylite_dns_china" == "2" ] && CDN="223.5.5.5"
 	[ "$xraylite_dns_china" == "3" ] && CDN="223.6.6.6"
-	[ "$xraylite_dns_china" == "4" ] && CDN="114.114.114.114"
-	[ "$xraylite_dns_china" == "5" ] && CDN="114.114.115.115"
-	[ "$xraylite_dns_china" == "6" ] && CDN="1.2.4.8"
-	[ "$xraylite_dns_china" == "7" ] && CDN="210.2.4.8"
 	[ "$xraylite_dns_china" == "8" ] && CDN="117.50.11.11"
 	[ "$xraylite_dns_china" == "9" ] && CDN="117.50.22.22"
 	[ "$xraylite_dns_china" == "10" ] && CDN="180.76.76.76"
 	[ "$xraylite_dns_china" == "11" ] && CDN="119.29.29.29"
 	[ "$xraylite_dns_china" == "12" ] && {
-		[ -n "$xraylite_dns_china_user" ] && CDN="$xraylite_dns_china_user" || CDN="114.114.114.114"
+		[ -n "$xraylite_dns_china_user" ] && CDN="$xraylite_dns_china_user" || CDN="223.5.5.5"
 	}
+	[ -z "$CDN" ] && CDN="223.5.5.5"
 	[ -n "`cat /etc/dnsmasq.conf|grep no-resolv`" ] && sed -i '/no-resolv/d' /etc/dnsmasq.conf
 	[ -n "`cat /etc/dnsmasq.conf|grep servers-file`" ] && sed -i '/servers-file/d' /etc/dnsmasq.conf
 	[ -n "`cat /etc/dnsmasq.conf|grep resolv-file`" ] && sed -i '/resolv-file/d' /etc/dnsmasq.conf

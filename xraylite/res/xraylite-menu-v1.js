@@ -454,8 +454,8 @@ function openssHint(itemNum) {
 		_caption = "国内 DNS";
 	} else if (itemNum == 26) {
 		width = "550px";
-		statusmenu = "<b>10 · ChinaDNS-NG + DoH：</b>由 ChinaDNS-NG 根据规则选择解析结果，国内上游使用所选 DNS，国外上游使用 DoH。";
-		statusmenu += "<br><b>6 · 纯 DoH（https_dns_proxy）：</b>由 https_dns_proxy 向所选 DoH 服务器发起国外解析请求。";
+		statusmenu = "<b>10 · xl_dns 分流 + DoH：</b>由 xl_dns 根据名单与 chnroute 判定选择解析结果，国内上游使用所选 DNS，国外上游使用 DoH（可经代理并注入 ECS）。";
+		statusmenu += "<br><b>6 · xl_dns 纯 DoH：</b>所有查询都由 xl_dns 转发到所选 DoH 服务器。";
 		statusmenu += "<br>插件仅提供以上两种国外解析方案，切换后保存并应用即可生效。";
 		statusmenu += "<br>DoH 支持预设或自定义 HTTPS 地址，可选择直连或经代理；ECS 为可选项。";
 		_caption = "国外 DNS";

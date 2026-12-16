@@ -3576,10 +3576,6 @@ function set_cron(action) {
 															<option value="1" selected>运营商DNS【自动获取】</option>
 															<option value="2">阿里DNS1【223.5.5.5】</option>
 															<option value="3">阿里DNS2【223.6.6.6】</option>
-															<option value="4">114DNS1【114.114.114.114】</option>
-															<option value="5">114DNS2【114.114.115.115】</option>
-															<option value="6">cnnic DNS【1.2.4.8】</option>
-															<option value="7">cnnic DNS【210.2.4.8】</option>
 															<option value="8">oneDNS1【117.50.11.11】</option>
 															<option value="9">oneDNS2【117.50.22.22】</option>
 															<option value="10">百度DNS【180.76.76.76】</option>
@@ -3595,8 +3591,8 @@ function set_cron(action) {
 													</th>
 													<td>
 														<select id="xraylite_foreign_dns" name="xraylite_foreign_dns" class="input_option" style="width:280px" onchange="update_visibility();" >
-															<option value="10">ChinaDNS-NG + DoH【推荐】</option>
-															<option value="6">纯 DoH (https_dns_proxy)</option>
+															<option value="10">xl_dns 分流 + DoH【推荐】</option>
+															<option value="6">xl_dns 纯 DoH</option>
 														</select>
 													</td>
 												</tr>
@@ -3620,7 +3616,7 @@ function set_cron(action) {
 												</td>
 											</tr>
 															<tr id="dns_plan_chinadnsng" style="display: none;">
-																<th width="20%">ChinaDNS-NG 参数</th>
+																<th width="20%">xl_dns 参数</th>
 																<td>
 																	<table width="100%" border="0" cellpadding="3" cellspacing="0" style="font-size:12px;">
 																		<tr>
@@ -3662,10 +3658,6 @@ function set_cron(action) {
 															<option value="1" selected>运营商DNS【自动获取】</option>
 															<option value="2">阿里DNS1【223.5.5.5】</option>
 															<option value="3">阿里DNS2【223.6.6.6】</option>
-															<option value="4">114DNS1【114.114.114.114】</option>
-															<option value="5">114DNS2【114.114.115.115】</option>
-															<option value="6">cnnic DNS【1.2.4.8】</option>
-															<option value="7">cnnic DNS【210.2.4.8】</option>
 															<option value="8">oneDNS1【117.50.11.11】</option>
 															<option value="9">oneDNS2【117.50.22.22】</option>
 															<option value="10">百度DNS【180.76.76.76】</option>

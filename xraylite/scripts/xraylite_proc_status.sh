@@ -33,8 +33,8 @@ get_mode_name() {
 
 get_dns_name() {
 	case "$1" in
-		6) echo "纯 DoH" ;;
-		10) echo "ChinaDNS-NG + DoH" ;;
+		6) echo "xl_dns 纯 DoH" ;;
+		10) echo "xl_dns 分流 + DoH" ;;
 		*) echo "旧方案，待启动迁移" ;;
 	esac
 }
@@ -81,16 +81,15 @@ echo_version(){
 	echo ① 程序版本（插件版本：$SOFVERSION）：
 	echo -----------------------------------------------------------
 	echo "程序			版本		备注"
-	/koolshare/bin/chinadns-ng -V 2>/dev/null | head -n 1
+	/koolshare/bin/xl_dns -V 2>/dev/null | head -n 1
 	echo "xray			$xraylite_basic_xray_version	(唯一内核)"	
 	echo -----------------------------------------------------------
 }
 
 check_status(){
 	#echo
-	CHINADNSNG=`pidof chinadns-ng`
+	XL_DNS=`pidof xl_dns`
 	XRAY=`pidof xray`
-	HDP=`pidof https_dns_proxy`
 	DMQ=`pidof dnsmasq`
 	game_on=`dbus list xraylite_acl_mode|cut -d "=" -f 2 | grep 3`
 
@@ -101,10 +100,7 @@ check_status(){
 	echo "程序		状态	PID"
 	[ -n "$XRAY" ] && echo "xray		工作中	pid：$XRAY" || echo "xray		未运行"
 
-	[ -n "$HDP" ] && echo "https_dns_proxy	工作中	pid：$HDP" || echo "https_dns_proxy	未运行"
-	if [ "$xraylite_foreign_dns" != "6" ]; then
-		[ -n "$CHINADNSNG" ] && echo "ChinaDNS-NG	工作中	pid：$CHINADNSNG" || echo "ChinaDNS-NG	未运行"
-	fi
+	[ -n "$XL_DNS" ] && echo "xl_dns		工作中	pid：$XL_DNS" || echo "xl_dns		未运行"
 	[ -n "$DMQ" ] && echo "dnsmasq		工作中	pid：$DMQ" || echo "dnsmasq	未运行"
 
 	echo -----------------------------------------------------------
