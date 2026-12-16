@@ -629,6 +629,7 @@ del_none_exist(){
 					dbus remove xraylite_conf_type_$localindex
 					dbus remove xraylite_conf_v2ray_alterid_$localindex
 					dbus remove xraylite_conf_v2ray_headtype_kcp_$localindex
+					dbus remove xraylite_conf_use_kcp_$localindex
 					dbus remove xraylite_conf_v2ray_headtype_tcp_$localindex
 					dbus remove xraylite_conf_v2ray_json_$localindex
 					dbus remove xraylite_conf_v2ray_mux_concurrency_$localindex
