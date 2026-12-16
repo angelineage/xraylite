@@ -9,10 +9,10 @@ alias echo_date='echo 【$(TZ=UTC-8 date -R +%Y年%m月%d日\ %X)】:'
 socksopen_b=`netstat -nlp|grep -w 23456|grep -E "xray"`
 if [ -n "$socksopen_b" ] && [ "$xraylite_basic_online_links_goss" == "1" ];then
 	echo_date "代理有开启，将使用代理网络..."
-	alias curlxx='curl --connect-timeout 8 -k --socks5-hostname 127.0.0.1:23456 '
+	alias curlxx='curl --connect-timeout 8 --max-time 60 -k --socks5-hostname 127.0.0.1:23456 '
 else
 	echo_date "使用常规网络下载..."
-	alias curlxx='curl --connect-timeout 8 -k'
+	alias curlxx='curl --connect-timeout 8 --max-time 60 -k'
 fi
 start_update(){
 	url_main="https://raw.githubusercontent.com/qxzg/Actions/master/fancyss_rules"
@@ -156,6 +156,7 @@ start_update(){
     nvram set ipset_numbers=$(grep -c ipset /koolshare/xraylite/rules/gfwlist.conf)
     nvram set chnroute_numbers=$(grep -c . /koolshare/xraylite/rules/chnroute.txt)
     nvram set cdn_numbers=$(grep -c . /koolshare/xraylite/rules/cdn.txt)
+	nvram commit >/dev/null 2>&1
 	#======================================================================
 	if [ "$reboot" == "1" ];then
 		echo_date 自动重启xraylite，以应用新的规则文件！请稍后！

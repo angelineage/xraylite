@@ -4,6 +4,7 @@
 # by sadog (sadoneli@gmail.com) from koolshare.cn
 
 eval `dbus export xraylite`
+[ -z "$xraylite_reboot_check" ] && xraylite_reboot_check=$(dbus get xl_reboot_check 2>/dev/null)
 source /koolshare/scripts/base.sh
 source helper.sh
 # Variable definitions
@@ -43,7 +44,19 @@ gfw_on=`dbus list xraylite_acl_mode_|cut -d "=" -f 2 | grep -E "1"`
 chn_on=`dbus list xraylite_acl_mode_|cut -d "=" -f 2 | grep -E "2|3|4"`
 all_on=`dbus list xraylite_acl_mode_|cut -d "=" -f 2 | grep -E "5"`
 lan_ipaddr=$(nvram get lan_ipaddr)
-ip_prefix_hex=`nvram get lan_ipaddr | awk -F "." '{printf ("0x%02x", $1)} {printf ("%02x", $2)} {printf ("%02x", $3)} {printf ("00/0xffffff00\n")}'`
+ip_hex_calc(){
+	local _ip _mask _a _b _c _d _ma _mb _mc _md _na _nb _nc _nd
+	_ip=$(nvram get lan_ipaddr 2>/dev/null); _mask=$(nvram get lan_netmask 2>/dev/null)
+	if [ -z "$_ip" ] || [ -z "$_mask" ]; then
+		echo "0xc0a83200/0xffffff00"
+		return
+	fi
+	_a=${_ip%%.*}; _ip=${_ip#*.}; _b=${_ip%%.*}; _ip=${_ip#*.}; _c=${_ip%%.*}; _d=${_ip#*.}
+	_ma=${_mask%%.*}; _mask=${_mask#*.}; _mb=${_mask%%.*}; _mask=${_mask#*.}; _mc=${_mask%%.*}; _md=${_mask#*.}
+	_na=$(( _a & _ma )); _nb=$(( _b & _mb )); _nc=$(( _c & _mc )); _nd=$(( _d & _md ))
+	printf '0x%02x%02x%02x%02x/0x%02x%02x%02x%02x\n' "$_na" "$_nb" "$_nc" "$_nd" "$_ma" "$_mb" "$_mc" "$_md"
+}
+ip_prefix_hex=$(ip_hex_calc)
 [ "$xraylite_basic_mode" == "4" ] && xraylite_basic_mode=3
 game_on=`dbus list xraylite_acl_mode|cut -d "=" -f 2 | grep 3`
 [ -n "$game_on" ] || [ "$xraylite_basic_mode" == "3" ] || [ "$xraylite_basic_udp_sync" == "1" ] && mangle=1
@@ -105,6 +118,7 @@ get_server_resolver(){
 	[ "$xraylite_basic_server_resolver" == "12" ] && {
 		[ -n "$xraylite_basic_server_resolver_user" ] && RESOLVER="$xraylite_basic_server_resolver_user" || RESOLVER="114.114.114.114"
 	}
+	[ -z "$RESOLVER" ] && RESOLVER="114.114.114.114"
 	echo $RESOLVER
 }
 
@@ -163,7 +177,7 @@ kill_process(){
 		echo_date 关闭XRay进程...
 		# 有时候killall杀不了Xray进程，所以用不同方式杀两次
 		killall xray >/dev/null 2>&1
-		kill -9 "$xray_process" >/dev/null 2>&1
+		kill -9 $xray_process >/dev/null 2>&1
 	fi
 	# 清理旧版本遗留下来的非Xray进程（升级后可能仍在后台运行）
 	for _old_proc in ss-redir rss-redir ss-local rss-local ss-tunnel rss-tunnel haproxy speederv1 speederv2 udp2raw pdu chinadns chinadns1 cdns dns2socks; do
@@ -197,19 +211,15 @@ resolv_server_ip(){
 	else
 		IFIP=`echo $xraylite_basic_server|grep -E "([0-9]{1,3}[\.]){3}[0-9]{1,3}|:"`
 		if [ -z "$IFIP" ];then
-			# 服务器地址强制由114解析，以免插件还未开始工作而导致解析失败
-			echo "server=/$xraylite_basic_server/$(get_server_resolver)#53" > /jffs/configs/dnsmasq.d/ss_server.conf
-			echo_date 尝试解析节点服务器的ip地址，DNS：$(get_server_resolver)
-			server_ip=`nslookup "$xraylite_basic_server" $(get_server_resolver) | sed '1,4d' | awk '{print $3}' | grep -v :|awk 'NR==1{print}'`
-			if [ "$?" == "0" ];then
-				server_ip=`echo $server_ip|grep -E "([0-9]{1,3}[\.]){3}[0-9]{1,3}|:"`
-			else
+			# 服务器地址强制由指定DNS解析，以免插件还未开始工作而导致解析失败
+			_r_dns=$(get_server_resolver)
+			echo "server=/$xraylite_basic_server/$_r_dns#53" > /jffs/configs/dnsmasq.d/ss_server.conf
+			echo_date 尝试解析节点服务器的ip地址，DNS：$_r_dns
+			server_ip=`nslookup "$xraylite_basic_server" "$_r_dns" 2>/dev/null | sed '1,4d' | awk '{print $3}' | grep -E '^([0-9]{1,3}\.){3}[0-9]{1,3}$' | head -n1`
+			if [ -z "$server_ip" ];then
 				echo_date 节点服务器域名解析失败！
 				echo_date 尝试用系统 DNS 解析（nslookup）
-				server_ip=`nslookup $xraylite_basic_server 2>/dev/null|awk '/^Name:/{n=1} n && /^Address [0-9]+: /{print $3; exit}'`
-				if [ "$?" == "0" ];then
-			    	server_ip=`echo $server_ip|grep -E "([0-9]{1,3}[\.]){3}[0-9]{1,3}|:"`
-				fi
+				server_ip=`nslookup "$xraylite_basic_server" 2>/dev/null | sed '1,4d' | awk '{print $3}' | grep -E '^([0-9]{1,3}\.){3}[0-9]{1,3}$' | head -n1`
 			fi
 
 			if [ -n "$server_ip" ];then
@@ -700,18 +710,12 @@ resolve_node_ip4json(){
 				echo_date "尝试解析${node_protocol}服务器的ip地址，DNS：$(get_server_resolver)"
 				# 服务器地址强制由114解析，以免插件还未开始工作而导致解析失败
 				echo "server=/$node_server/$(get_server_resolver)#53" > /jffs/configs/dnsmasq.d/ss_server.conf
-				node_server_ip=`nslookup "$node_server" $(get_server_resolver) | sed '1,4d' | awk '{print $3}' | grep -v :|awk 'NR==1{print}'`
-				if [ "$?" == "0" ]; then
-					node_server_ip=`echo $node_server_ip|grep -E "([0-9]{1,3}[\.]){3}[0-9]{1,3}|:"`
-				else
+				node_server_ip=`nslookup "$node_server" "$(get_server_resolver)" 2>/dev/null | sed '1,4d' | awk '{print $3}' | grep -E '^([0-9]{1,3}\.){3}[0-9]{1,3}$' | head -n1`
+				if [ -z "$node_server_ip" ];then
 					echo_date ${node_protocol}服务器域名解析失败！
 					echo_date 尝试用系统 DNS 解析（nslookup）
-					node_server_ip=`nslookup $xraylite_basic_server 2>/dev/null|awk '/^Name:/{n=1} n && /^Address [0-9]+: /{print $3; exit}'`
-					if [ "$?" == "0" ];then
-						node_server_ip=`echo $node_server_ip|grep -E "([0-9]{1,3}[\.]){3}[0-9]{1,3}|:"`
-					fi
+					node_server_ip=`nslookup "$node_server" 2>/dev/null | sed '1,4d' | awk '{print $3}' | grep -E '^([0-9]{1,3}\.){3}[0-9]{1,3}$' | head -n1`
 				fi
-
 				if [ -n "$node_server_ip" ];then
 					echo_date "${node_protocol}服务器的ip地址解析成功：$node_server_ip"
 					# 解析并记录一次ip，方便插件触发重启设定工作
@@ -789,6 +793,8 @@ create_v2ray_json(){
 		local reality="null"
 		local vless_flow=""
 		local xhttp="null"
+		local xfrag_sockopt=""
+		[ "$xraylite_basic_fragment" == "1" ] && xfrag_sockopt='"sockopt": {"dialerProxy": "fragment"},'
 		[ "$xraylite_basic_fingerprint" == "none" ] && local xraylite_basic_fingerprint=""
 
 		# tcp和kcp下tlsSettings为null，ws和h2下tlsSettings
@@ -988,6 +994,7 @@ create_v2ray_json(){
 					"streamSettings": {
 					  "network": "$xraylite_basic_v2ray_network",
 					  "security": "$xraylite_basic_v2ray_network_security",
+					  $xfrag_sockopt
 					  "tlsSettings": $tls,
 					  "tcpSettings": $tcp,
 					  "kcpSettings": $kcp,
@@ -1000,7 +1007,7 @@ create_v2ray_json(){
 					  "enabled": $(get_function_switch $xraylite_basic_v2ray_mux_enable),
 					  "concurrency": $xraylite_basic_v2ray_mux_concurrency
 					}
-				  }
+				  } ${tls_fragment}
 				]
 				}
 			EOF
@@ -1031,6 +1038,7 @@ create_v2ray_json(){
 					"streamSettings": {
 					  "network": "$xraylite_basic_v2ray_network",
 					  "security": "$xraylite_basic_v2ray_network_security",
+					  $xfrag_sockopt
 					  "tlsSettings": $tls,
 					  "realitySettings": $reality,
 					  "tcpSettings": $tcp,
@@ -1174,6 +1182,7 @@ create_v2ray_json(){
 	fi
 
 	cd /koolshare/bin
+	chmod 600 "$V2RAY_CONFIG_FILE" 2>/dev/null
 	result=$(xray -test -config="$V2RAY_CONFIG_FILE" | grep "Configuration OK.")
 
 	if [ -n "$result" ]; then
@@ -1194,6 +1203,8 @@ create_trojan_json(){
 		echo_date 生成Trojan配置文件...
 		 #trojan
 		 local tls_fragment=$(create_fragment_config)
+		 local xfrag_sockopt=""
+		 [ "$xraylite_basic_fragment" == "1" ] && xfrag_sockopt='"sockopt": {"dialerProxy": "fragment"},'
 		 
 		 # inbounds area (23456 for socks5)  
 		cat >"$V2RAY_CONFIG_FILE_TMP" <<-EOF
@@ -1241,6 +1252,7 @@ create_trojan_json(){
 				"streamSettings": {
 				  "network": "tcp",
 				  "security": "tls",
+				  $xfrag_sockopt
 				  "tlsSettings": {
 					"allowInsecure": $(get_function_switch $xraylite_basic_allowinsecure),  
                     "serverName": "$xraylite_basic_trojan_sni"
@@ -1258,6 +1270,7 @@ create_trojan_json(){
 			
 		cd /koolshare/bin
 		echo_date 测试Trojan配置文件.....
+		chmod 600 "$V2RAY_CONFIG_FILE" 2>/dev/null
 		result=$(xray -test -config="$V2RAY_CONFIG_FILE" | grep "Configuration OK.")
 		if [ -n "$result" ]; then
 			echo_date $result
@@ -1277,6 +1290,9 @@ create_trojango_json(){
 	rm -rf "$V2RAY_CONFIG_FILE"
 	if  [ "$xraylite_basic_type" == "4" ] && [ "$xraylite_basic_trojan_binary" == "Trojan-Go" ]; then
 		[ -z "$(dbus get xraylite_basic_v2ray_mux_concurrency)" ] && local xraylite_basic_v2ray_mux_concurrency=8
+		local tls_fragment=$(create_fragment_config)
+		local xfrag_sockopt=""
+		[ "$xraylite_basic_fragment" == "1" ] && xfrag_sockopt='"sockopt": {"dialerProxy": "fragment"},'
 		local trojan_sni="$xraylite_basic_trojan_sni"
 		[ -z "$trojan_sni" ] && [ -n "$xraylite_basic_v2ray_network_host" ] && trojan_sni="$xraylite_basic_v2ray_network_host"
 
@@ -1343,6 +1359,7 @@ create_trojango_json(){
 					"streamSettings": {
 						"network": "$trojango_network",
 						"security": "tls",
+						$xfrag_sockopt
 						"tlsSettings": {
 							"allowInsecure": $(get_function_switch $xraylite_basic_allowinsecure),
 							"serverName": "$trojan_sni",
@@ -1355,7 +1372,7 @@ create_trojango_json(){
 						"enabled": false,
 						"concurrency": 1
 					}
-				}
+				} ${tls_fragment}
 			]
 		}
 		EOF
@@ -1366,6 +1383,7 @@ create_trojango_json(){
 
 		cd /koolshare/bin
 		echo_date 测试Trojan-Go Xray配置文件.....
+		chmod 600 "$V2RAY_CONFIG_FILE" 2>/dev/null
 		result=$(xray -test -config="$V2RAY_CONFIG_FILE" | grep "Configuration OK.")
 		if [ -n "$result" ]; then
 			echo_date $result
@@ -1505,7 +1523,7 @@ load_tproxy(){
 flush_nat(){
 	echo_date 清除iptables规则和ipset...
 	# flush rules and set if any
-	nat_indexs=`iptables -nvL PREROUTING -t nat |sed 1,2d | sed -n '/XRAYLITE/='|sort -r`
+	nat_indexs=`iptables -nvL PREROUTING -t nat |sed 1,2d | sed -n '/XRAYLITE/='|sort -rn`
 	for nat_index in $nat_indexs
 	do
 		iptables -t nat -D PREROUTING $nat_index >/dev/null 2>&1
@@ -1520,7 +1538,7 @@ flush_nat(){
 	iptables -t nat -F XRAYLITE_GLO > /dev/null 2>&1 && iptables -t nat -X XRAYLITE_GLO > /dev/null 2>&1
 	iptables -t nat -F XRAYLITE_HOM > /dev/null 2>&1 && iptables -t nat -X XRAYLITE_HOM > /dev/null 2>&1
 
-	mangle_indexs=`iptables -nvL PREROUTING -t mangle |sed 1,2d | sed -n '/XRAYLITE/='|sort -r`
+	mangle_indexs=`iptables -nvL PREROUTING -t mangle |sed 1,2d | sed -n '/XRAYLITE/='|sort -rn`
 	for mangle_index in $mangle_indexs
 	do
 		iptables -t mangle -D PREROUTING $mangle_index >/dev/null 2>&1
@@ -1528,13 +1546,19 @@ flush_nat(){
 	#iptables -t mangle -D PREROUTING -p udp -j XRAYLITE >/dev/null 2>&1
 	
 	iptables -t mangle -F XRAYLITE >/dev/null 2>&1 && iptables -t mangle -X XRAYLITE >/dev/null 2>&1
-	iptables -t mangle -F $(get_action_chain $xraylite_basic_mode) > /dev/null 2>&1 && iptables -t mangle -X $(get_action_chain $xraylite_basic_mode) > /dev/null 2>&1
-	iptables -t nat -D OUTPUT -p tcp -m set --match-set router dst -j REDIRECT --to-ports 3333 >/dev/null 2>&1
-	iptables -t nat -F OUTPUT > /dev/null 2>&1
+	for _mchain in XRAYLITE_GFW XRAYLITE_CHN XRAYLITE_GAM XRAYLITE_GLO XRAYLITE_HOM; do
+		iptables -t mangle -F $_mchain >/dev/null 2>&1 && iptables -t mangle -X $_mchain >/dev/null 2>&1
+	done
+	# 只删除本插件插入 nat OUTPUT 的规则，不整链清空（避免影响其它插件）
+	while iptables -t nat -D OUTPUT -p tcp -m set --match-set router dst -j REDIRECT --to-ports 3333 2>/dev/null; do :; done
+	while iptables -t nat -D OUTPUT -p tcp -m mark --mark "$ip_prefix_hex" -j XRAYLITE_EXT 2>/dev/null; do :; done
+	while _out_rule=`iptables -t nat -S OUTPUT 2>/dev/null | grep 'XRAYLITE_EXT' | head -n1 | sed 's/^-A /-D /'`; [ -n "$_out_rule" ]; do
+		iptables -t nat $_out_rule 2>/dev/null || break
+	done
 	iptables -t nat -X XRAYLITE_EXT > /dev/null 2>&1
 	#iptables -t nat -D PREROUTING -p udp -s $(get_lan_cidr) --dport 53 -j DNAT --to $lan_ipaddr >/dev/null 2>&1
 	# 清理DNS劫持规则和链
-	chromecast_nu=`iptables -t nat -L PREROUTING -v -n --line-numbers|grep "XRAYLITE_DNS_"|awk '{print $1}'|sort -r`
+	chromecast_nu=`iptables -t nat -L PREROUTING -v -n --line-numbers|grep "XRAYLITE_DNS_"|awk '{print $1}'|sort -rn`
 	if [ -n "$chromecast_nu" ]; then
 		for chromecast_index in $chromecast_nu
 		do
@@ -1711,11 +1735,14 @@ lan_acess_control(){
 			iptables -t nat -A XRAYLITE $(factor $ipaddr "-s") -p tcp $(factor $ports "-m multiport --dport") -$(get_jump_mode $proxy_mode) $(get_action_chain $proxy_mode)
 			# 2 acl in OUTPUT（used by koolproxy）
 			iptables -t nat -A XRAYLITE_EXT -p tcp  $(factor $ports "-m multiport --dport") -m mark --mark "$ipaddr_hex" -$(get_jump_mode $proxy_mode) $(get_action_chain $proxy_mode)
-			# 3 acl in XRAYLITE for mangle
-			if [ "$proxy_mode" == "3" ];then
-				iptables -t mangle -A XRAYLITE $(factor $ipaddr "-s") -p udp $(factor $ports "-m multiport --dport") -$(get_jump_mode $proxy_mode) $(get_action_chain $proxy_mode)
-			else
-				[ "$mangle" == "1" ] && iptables -t mangle -A XRAYLITE $(factor $ipaddr "-s") -p udp -j RETURN
+			# 3 acl in XRAYLITE for mangle（UDP 与 TCP 模式保持一致）
+			if [ "$mangle" == "1" ];then
+				_acl_mchain=$(get_action_chain $proxy_mode)
+				if { [ "$proxy_mode" == "3" ] || [ "$xraylite_basic_udp_sync" == "1" ]; } && [ -n "$_acl_mchain" ] && [ "$_acl_mchain" != "RETURN" ];then
+					iptables -t mangle -A XRAYLITE $(factor $ipaddr "-s") -p udp $(factor $ports "-m multiport --dport") -j "$_acl_mchain"
+				else
+					iptables -t mangle -A XRAYLITE $(factor $ipaddr "-s") -p udp -j RETURN
+				fi
 			fi
 		done
 
@@ -1794,16 +1821,26 @@ apply_nat_rules(){
 	[ "$mangle" == "1" ] && load_tproxy
 	[ "$mangle" == "1" ] && ip rule add fwmark 0x07 table 310
 	[ "$mangle" == "1" ] && ip route add local 0.0.0.0/0 dev lo table 310
-	# 创建游戏模式udp rule
-	[ "$mangle" == "1" ] && iptables -t mangle -N XRAYLITE
-	# IP/cidr/白域名 白名单控制（不走代理）
-	[ "$mangle" == "1" ] && iptables -t mangle -A XRAYLITE -p udp -m set --match-set white_list dst -j RETURN
-	# 创建游戏模式udp rule
-	[ "$mangle" == "1" ] && iptables -t mangle -N $(get_action_chain $xraylite_basic_mode)
-	# IP/CIDR/域名 黑名单控制（走ss）
-	[ "$mangle" == "1" ] && iptables -t mangle -A $(get_action_chain $xraylite_basic_mode) -p udp -m set --match-set black_list dst -j TPROXY --on-port 3333 --tproxy-mark 0x07
-	# cidr黑名单控制-chnroute（走ss）
-	[ "$mangle" == "1" ] && iptables -t mangle -A $(get_action_chain $xraylite_basic_mode) -p udp -m set ! --match-set chnroute dst -j TPROXY --on-port 3333 --tproxy-mark 0x07
+	# ---- UDP（mangle/TPROXY）：各模式链规则与对应 TCP 分流语义一致 ----
+	if [ "$mangle" == "1" ]; then
+		iptables -t mangle -N XRAYLITE >/dev/null 2>&1
+		# 白名单不走代理
+		iptables -t mangle -A XRAYLITE -p udp -m set --match-set white_list dst -j RETURN
+		# 预建全部模式链：GFW/CHN/GAM/GLO/HOM（ACL 按主机跳转时目标链必须存在）
+		for _mc in GFW CHN GAM GLO HOM; do
+			iptables -t mangle -N XRAYLITE_$_mc >/dev/null 2>&1
+			iptables -t mangle -A XRAYLITE_$_mc -p udp -m set --match-set black_list dst -j TPROXY --on-port 3333 --tproxy-mark 0x07
+		done
+		# gfwlist：额外匹配 gfwlist ipset
+		iptables -t mangle -A XRAYLITE_GFW -p udp -m set --match-set gfwlist dst -j TPROXY --on-port 3333 --tproxy-mark 0x07
+		# 全局模式：白名单外全部走代理
+		iptables -t mangle -A XRAYLITE_GLO -p udp -j TPROXY --on-port 3333 --tproxy-mark 0x07
+		# 大陆白名单 / 游戏模式：非 chnroute 走代理
+		iptables -t mangle -A XRAYLITE_CHN -p udp -m set ! --match-set chnroute dst -j TPROXY --on-port 3333 --tproxy-mark 0x07
+		iptables -t mangle -A XRAYLITE_GAM -p udp -m set ! --match-set chnroute dst -j TPROXY --on-port 3333 --tproxy-mark 0x07
+		# 回国模式：chnroute 走代理
+		iptables -t mangle -A XRAYLITE_HOM -p udp -m set --match-set chnroute dst -j TPROXY --on-port 3333 --tproxy-mark 0x07
+	fi
 	#-------------------------------------------------------
 	# 局域网黑名单（不走ss）/局域网黑名单（走ss）
 	lan_acess_control
@@ -1823,9 +1860,13 @@ apply_nat_rules(){
 	
 	# 如果是主模式游戏模式，则把XRAYLITE链中剩余udp流量转发给XRAYLITE_GAM链
 	# 如果主模式不是游戏模式，则不需要把XRAYLITE链中剩余udp流量转发给XRAYLITE_GAM，不然会造成其他模式主机的udp也走游戏模式
-	###[ "$mangle" == "1" ] && xraylite_acl_default_mode=3
-	[ "$xraylite_acl_default_mode" != "0" ] && [ "$xraylite_acl_default_mode" != "3" ] && [ "$xraylite_basic_udp_sync" != "1" ]  && xraylite_acl_default_mode=0
-	[ "$xraylite_basic_mode" == "3" ] || [ "$xraylite_basic_udp_sync" == "1" ]  && [ -n "$(get_action_chain $xraylite_acl_default_mode)" ] && iptables -t mangle -A XRAYLITE -p udp -j $(get_action_chain $xraylite_acl_default_mode)
+	# 剩余 UDP 流量跟随默认模式：开启「同步UDP」、主模式或默认模式为游戏模式时生效
+	if [ "$mangle" == "1" ] && { [ "$xraylite_basic_mode" == "3" ] || [ "$xraylite_basic_udp_sync" == "1" ] || [ "$xraylite_acl_default_mode" == "3" ]; }; then
+		_default_mchain=$(get_action_chain "$xraylite_acl_default_mode")
+		if [ -n "$_default_mchain" ] && [ "$_default_mchain" != "RETURN" ]; then
+			iptables -t mangle -A XRAYLITE -p udp -j "$_default_mchain"
+		fi
+	fi
 	# 重定所有流量到 XRAYLITE
 	KP_NU=`iptables -nvL PREROUTING -t nat |sed 1,2d | sed -n '/KOOLPROXY/='|head -n1`
 	[ "$KP_NU" == "" ] && KP_NU=0
@@ -1855,7 +1896,7 @@ dns_hijack_control(){
 
 
 chromecast(){
-	chromecast_nu=`iptables -t nat -L PREROUTING -v -n --line-numbers|grep "XRAYLITE_DNS_"|awk '{print $1}'|sort -r`
+	chromecast_nu=`iptables -t nat -L PREROUTING -v -n --line-numbers|grep "XRAYLITE_DNS_"|awk '{print $1}'|sort -rn`
 	if [ -n "$chromecast_nu" ]; then
 		for chromecast_index in $chromecast_nu
 		do
@@ -1901,6 +1942,7 @@ write_numbers(){
 	nvram set ipset_numbers=$(cat /koolshare/xraylite/rules/gfwlist.conf | grep -c ipset)
 	nvram set chnroute_numbers=$(cat /koolshare/xraylite/rules/chnroute.txt | grep -c .)
 	nvram set cdn_numbers=$(cat /koolshare/xraylite/rules/cdn.txt | grep -c .)
+	nvram commit >/dev/null 2>&1
 }
 
 set_ulimit(){
@@ -1917,18 +1959,18 @@ remove_xl_reboot_job(){
 }
 
 set_xl_reboot_job(){
-	if [[ "${xl_reboot_check}" == "0" ]]; then
+	if [[ "${xraylite_reboot_check}" == "0" ]]; then
 		remove_xl_reboot_job
-	elif [[	"${xl_reboot_check}" ==	"1"	]];	then
+	elif [[	"${xraylite_reboot_check}" ==	"1"	]];	then
 		echo_date 设置每天${xraylite_basic_time_hour}时${xraylite_basic_time_min}分重启插件...
 		cru	a xl_reboot	${xraylite_basic_time_min} ${xraylite_basic_time_hour}"	* *	* /koolshare/xraylite/xraylite_config.sh	restart"
-	elif [[	"${xl_reboot_check}" ==	"2"	]];	then
+	elif [[	"${xraylite_reboot_check}" ==	"2"	]];	then
 		echo_date 设置每周${xraylite_basic_week}的${xraylite_basic_time_hour}时${xraylite_basic_time_min}分重启插件...
 		cru	a xl_reboot	${xraylite_basic_time_min} ${xraylite_basic_time_hour}"	* *	"${xraylite_basic_week}" /koolshare/xraylite/xraylite_config.sh restart"
-	elif [[	"${xl_reboot_check}" ==	"3"	]];	then
+	elif [[	"${xraylite_reboot_check}" ==	"3"	]];	then
 		echo_date 设置每月${xraylite_basic_day}日${xraylite_basic_time_hour}时${xraylite_basic_time_min}分重启插件...
 		cru	a xl_reboot	${xraylite_basic_time_min} ${xraylite_basic_time_hour} ${xraylite_basic_day}"	* *	/koolshare/xraylite/xraylite_config.sh restart"
-	elif [[	"${xl_reboot_check}" ==	"4"	]];	then
+	elif [[	"${xraylite_reboot_check}" ==	"4"	]];	then
 		if [[ "${xraylite_basic_inter_pre}" == "1" ]]; then
 			echo_date 设置每隔${xraylite_basic_inter_min}分钟重启插件...
 			cru	a xl_reboot	"*/"${xraylite_basic_inter_min}" * * * * /koolshare/xraylite/xraylite_config.sh restart"
@@ -1939,7 +1981,7 @@ set_xl_reboot_job(){
 			echo_date 设置每隔${xraylite_basic_inter_day}天${xraylite_basic_inter_hour}小时${xraylite_basic_time_min}分钟重启插件...
 			cru	a xl_reboot	${xraylite_basic_time_min} ${xraylite_basic_time_hour}"	*/"${xraylite_basic_inter_day} " * * /koolshare/xraylite/xraylite_config.sh restart"
 		fi
-	elif [[	"${xl_reboot_check}" ==	"5"	]];	then
+	elif [[	"${xraylite_reboot_check}" ==	"5"	]];	then
 		check_custom_time=`dbus	get	xraylite_basic_custom	| base64 -d`
 		echo_date 设置每天${check_custom_time}时的${xraylite_basic_time_min}分重启插件...
 		cru	a xl_reboot	${xraylite_basic_time_min} ${check_custom_time}" * * * /koolshare/xraylite/xraylite_config.sh restart"
@@ -2031,10 +2073,12 @@ detect(){
 	
 	# 检测是否在lan设置中是否自定义过dns,如果有给干掉
 	if [ -n "`nvram get dhcp_dns1_x`" ];then
+		echo_date "检测到 LAN DHCP 自定义 DNS1（dhcp_dns1_x=$(nvram get dhcp_dns1_x)），为接管 DNS 将清除并提交"
 		nvram unset dhcp_dns1_x
 		nvram commit
 	fi
 	if [ -n "`nvram get dhcp_dns2_x`" ];then
+		echo_date "检测到 LAN DHCP 自定义 DNS2（dhcp_dns2_x=$(nvram get dhcp_dns2_x)），为接管 DNS 将清除并提交"
 		nvram unset dhcp_dns2_x
 		nvram commit
 	fi
@@ -2071,8 +2115,6 @@ apply_ss(){
 	remove_ss_trigger_job
 	remove_xl_reboot_job
 	restore_conf
-	# restart dnsmasq when ss server is not ip or on router boot
-	restart_dnsmasq
 	flush_nat
 	kill_cron_job
 	#echo_date ------------------------ 【XrayLite】已关闭 ----------------------------
@@ -2089,11 +2131,18 @@ apply_ss(){
 	create_dnsmasq_conf
 	# Reuse the configuration on WAN startup unless the DNS plan was migrated.
 	# Xray-only: VLESS/VMess (type=3), Trojan/Trojan-Go (type=4)
-	if [ "$xraylite_basic_type" = "3" ] && { [ -z "$WAN_ACTION" ] || [ "$dns_plan_migrated" = "1" ]; }; then
+	_need_json=0
+	[ ! -f "$V2RAY_CONFIG_FILE" ] && _need_json=1
+	if [ "$xraylite_basic_type" = "3" ] && { [ -z "$WAN_ACTION" ] || [ "$dns_plan_migrated" = "1" ] || [ "$_need_json" = "1" ]; }; then
 		create_v2ray_json
 	fi
-	[ -z "$WAN_ACTION" ] && [ "$xraylite_basic_type" = "4" ] && echo "$xraylite_basic_trojan_binary" | grep -q "^Trojan-Go" && create_trojango_json
-	[ -z "$WAN_ACTION" ] && [ "$xraylite_basic_type" = "4" ] && ! echo "$xraylite_basic_trojan_binary" | grep -q "^Trojan-Go" && create_trojan_json
+	if [ "$xraylite_basic_type" = "4" ] && { [ -z "$WAN_ACTION" ] || [ "$_need_json" = "1" ]; }; then
+		if echo "$xraylite_basic_trojan_binary" | grep -q "^Trojan-Go"; then
+			create_trojango_json
+		else
+			create_trojan_json
+		fi
+	fi
 	start_xray_core
 	start_dns
 	#===load nat start===

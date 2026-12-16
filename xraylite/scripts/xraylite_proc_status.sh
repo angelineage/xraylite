@@ -10,6 +10,9 @@ alias echo_date='echo 【$(TZ=UTC-8 date -R +%Y年%m月%d日\ %X)】:'
 
 get_mode_name() {
 	case "$1" in
+		0)
+			echo "不通过代理"
+		;;
 		1)
 			echo "【gfwlist模式】"
 		;;
@@ -21,6 +24,9 @@ get_mode_name() {
 		;;
 		5)
 			echo "【全局模式】"
+		;;
+		6)
+			echo "【回国模式】"
 		;;
 	esac
 }

@@ -258,7 +258,7 @@ function save() {
 	//define dbus object to save
 	var dbus = {};
 	//key define
-	var params_input = ["xraylite_conf_node", "xraylite_basic_mode", "xraylite_basic_server", "xraylite_basic_port", "xraylite_conf_test_node", "xraylite_conf_test_domain", "xraylite_dns_china", "xraylite_dns_china_user", "xraylite_foreign_dns", "xraylite_chinadnsng_cache", "xraylite_chinadnsng_cache_stale", "xraylite_chinadnsng_verdict_cache", "xraylite_chinadnsng_cache_refresh", "xraylite_chinadnsng_timeout", "xraylite_chinadnsng_repeat", "xraylite_chinadnsng_default_tag", "xraylite_doh_preset", "xraylite_doh_primary", "xraylite_basic_rule_update", "xraylite_basic_rule_update_time", "xraylite_basic_online_links_goss", "xraylite_basic_node_update", "xraylite_basic_node_update_day", "xraylite_basic_node_update_hr", "xraylite_base64_links", "xraylite_acl_default_port", "xraylite_online_action", "xraylite_acl_default_mode", "xraylite_basic_v2ray_uuid", "xraylite_basic_v2ray_alterid", "xraylite_basic_v2ray_protocol", "xraylite_basic_v2ray_security", "xraylite_basic_v2ray_network", "xraylite_basic_v2ray_headtype_tcp", "xraylite_basic_v2ray_headtype_kcp", "xraylite_basic_v2ray_network_host", "xraylite_basic_v2ray_serviceName", "xraylite_basic_v2ray_network_path", "xraylite_basic_v2ray_xhttp_mode", "xraylite_basic_v2ray_xhttp_extra", "xraylite_basic_v2ray_network_tlshost", "xraylite_basic_trojan_sni", "xraylite_basic_trojan_binary", "xraylite_basic_trojan_network", "xraylite_basic_fingerprint", "xraylite_basic_v2ray_network_flow", "xraylite_basic_v2ray_network_security", "xraylite_basic_v2ray_mux_concurrency", "xraylite_basic_xray_publicKey", "xraylite_basic_xray_shortId", "xl_reboot_check", "xraylite_basic_week", "xraylite_basic_day", "xraylite_basic_inter_min", "xraylite_basic_inter_hour", "xraylite_basic_inter_day", "xraylite_basic_inter_pre", "xraylite_basic_time_hour", "xraylite_basic_time_min", "xraylite_basic_tri_reboot_time", "xraylite_basic_tri_reboot_policy", "xraylite_basic_server_resolver", "xraylite_basic_server_resolver_user"];
+	var params_input = ["xraylite_conf_node", "xraylite_basic_mode", "xraylite_basic_server", "xraylite_basic_port", "xraylite_conf_test_node", "xraylite_conf_test_domain", "xraylite_dns_china", "xraylite_dns_china_user", "xraylite_foreign_dns", "xraylite_chinadnsng_cache", "xraylite_chinadnsng_cache_stale", "xraylite_chinadnsng_verdict_cache", "xraylite_chinadnsng_cache_refresh", "xraylite_chinadnsng_timeout", "xraylite_chinadnsng_repeat", "xraylite_chinadnsng_default_tag", "xraylite_doh_preset", "xraylite_doh_primary", "xraylite_basic_rule_update", "xraylite_basic_rule_update_time", "xraylite_basic_online_links_goss", "xraylite_basic_node_update", "xraylite_basic_node_update_day", "xraylite_basic_node_update_hr", "xraylite_base64_links", "xraylite_acl_default_port", "xraylite_online_action", "xraylite_acl_default_mode", "xraylite_basic_v2ray_uuid", "xraylite_basic_v2ray_alterid", "xraylite_basic_v2ray_protocol", "xraylite_basic_v2ray_security", "xraylite_basic_v2ray_network", "xraylite_basic_v2ray_headtype_tcp", "xraylite_basic_v2ray_headtype_kcp", "xraylite_basic_v2ray_network_host", "xraylite_basic_v2ray_serviceName", "xraylite_basic_v2ray_network_path", "xraylite_basic_v2ray_xhttp_mode", "xraylite_basic_v2ray_xhttp_extra", "xraylite_basic_v2ray_network_tlshost", "xraylite_basic_trojan_sni", "xraylite_basic_trojan_binary", "xraylite_basic_trojan_network", "xraylite_basic_fingerprint", "xraylite_basic_v2ray_network_flow", "xraylite_basic_v2ray_network_security", "xraylite_basic_v2ray_mux_concurrency", "xraylite_basic_xray_publicKey", "xraylite_basic_xray_shortId", "xraylite_reboot_check", "xraylite_basic_week", "xraylite_basic_day", "xraylite_basic_inter_min", "xraylite_basic_inter_hour", "xraylite_basic_inter_day", "xraylite_basic_inter_pre", "xraylite_basic_time_hour", "xraylite_basic_time_min", "xraylite_basic_tri_reboot_time", "xraylite_basic_tri_reboot_policy", "xraylite_basic_server_resolver", "xraylite_basic_server_resolver_user"];
 	var params_check = ["xraylite_basic_enable", "xraylite_basic_gfwlist_update", "xraylite_basic_chnroute_update", "xraylite_basic_cdn_update", "xraylite_basic_v2ray_use_json", "xraylite_basic_v2ray_mux_enable", "xraylite_basic_allowinsecure", "xraylite_basic_fragment", "xraylite_basic_dns_hijack", "xraylite_basic_udp_sync", "xraylite_chinadnsng_noipv6", "xraylite_chinadnsng_chnfirst", "xraylite_chinadnsng_reuseport", "xraylite_chinadnsng_noip", "xraylite_doh_via_proxy", "xraylite_doh_ecs"];
 	var params_base64_a = ["xraylite_dnsmasq", "xraylite_wan_white_ip", "xraylite_wan_white_domain", "xraylite_wan_black_ip", "xraylite_wan_black_domain", "xraylite_online_links"];
 	var params_base64_b = ["xraylite_basic_password", "xraylite_basic_custom"];
@@ -694,36 +694,36 @@ function verifyFields(r) {
 			showhide("xray_shortId_tr", reality_on_2);
 		}
 	}
-	__xl_reboot_check=db_xraylite["xl_reboot_check"];
-	if (__xl_reboot_check == "0") {
+	__xraylite_reboot_check=db_xraylite["xraylite_reboot_check"];
+	if (__xraylite_reboot_check == "0") {
 		E('_xraylite_basic_day_pre').style.display="none";
 		E('_xraylite_basic_week_pre').style.display="none";
 		E('_xraylite_basic_time_pre').style.display="none";
 		E('_xraylite_basic_inter_pre').style.display="none";
 		E('_xraylite_basic_custom_pre').style.display="none";
 		E('_xraylite_basic_send_text').style.display="none";
-	} else if(__xl_reboot_check	== "1")	{
+	} else if(__xraylite_reboot_check	== "1")	{
 		E('_xraylite_basic_week_pre').style.display="none";
 		E('_xraylite_basic_day_pre').style.display="none";
 		E('_xraylite_basic_time_pre').style.display="inline";
 		E('_xraylite_basic_inter_pre').style.display="none";
 		E('_xraylite_basic_custom_pre').style.display="none";
 		E('_xraylite_basic_send_text').style.display="inline";
-	} else if(__xl_reboot_check	== "2")	{
+	} else if(__xraylite_reboot_check	== "2")	{
 		E('_xraylite_basic_week_pre').style.display="inline";
 		E('_xraylite_basic_day_pre').style.display="none";
 		E('_xraylite_basic_time_pre').style.display="inline";
 		E('_xraylite_basic_inter_pre').style.display="none";
 		E('_xraylite_basic_custom_pre').style.display="none";
 		E('_xraylite_basic_send_text').style.display="inline";
-	} else if(__xl_reboot_check	== "3")	{
+	} else if(__xraylite_reboot_check	== "3")	{
 		E('_xraylite_basic_week_pre').style.display="none";
 		E('_xraylite_basic_day_pre').style.display="inline";
 		E('_xraylite_basic_time_pre').style.display="inline";
 		E('_xraylite_basic_inter_pre').style.display="none";
 		E('_xraylite_basic_custom_pre').style.display="none";
 		E('_xraylite_basic_send_text').style.display="inline";
-	} else if(__xl_reboot_check	== "4")	{
+	} else if(__xraylite_reboot_check	== "4")	{
 		E('_xraylite_basic_week_pre').style.display="none";
 		E('_xraylite_basic_day_pre').style.display="none";
 		E('_xraylite_basic_time_pre').style.display="none";
@@ -753,7 +753,7 @@ function verifyFields(r) {
 			E('_xraylite_basic_inter_pre').style.display="inline";
 			E('_xraylite_basic_send_text').style.display="inline";
 		}
-	} else if(__xl_reboot_check	== "5")	{
+	} else if(__xraylite_reboot_check	== "5")	{
 		E('_xraylite_basic_week_pre').style.display="none";
 		E('_xraylite_basic_day_pre').style.display="none";
 		E('_xraylite_basic_time_pre').style.display="inline";
@@ -2593,19 +2593,19 @@ function xraylite_binary_update(binary_update){
 }
 
 function status_onchange(){
-    var __xl_reboot_check="";
+    var __xraylite_reboot_check="";
     var ___xraylite_basic_inter_pre="";
-    __xl_reboot_check=E("xl_reboot_check").value;
+    __xraylite_reboot_check=E("xraylite_reboot_check").value;
     ___xraylite_basic_inter_pre=E("xraylite_basic_inter_pre").value;
-    //alert(__xl_reboot_check)
-    if (__xl_reboot_check == "0") {
+    //alert(__xraylite_reboot_check)
+    if (__xraylite_reboot_check == "0") {
         E('_xraylite_basic_day_pre').style.display="none";
         E('_xraylite_basic_week_pre').style.display="none";
         E('_xraylite_basic_time_pre').style.display="none";
         E('_xraylite_basic_inter_pre').style.display="none";
         E('_xraylite_basic_custom_pre').style.display="none";
         E('_xraylite_basic_send_text').style.display="none";
-    } else if(__xl_reboot_check == "1"){
+    } else if(__xraylite_reboot_check == "1"){
         E('_xraylite_basic_week_pre').style.display="none";
         E('_xraylite_basic_day_pre').style.display="none";
         E('_xraylite_basic_time_pre').style.display="inline";
@@ -2613,7 +2613,7 @@ function status_onchange(){
         E('_xraylite_basic_custom_pre').style.display="none";
         E('_xraylite_basic_send_text').style.display="inline";
         E('xraylite_basic_time_hour').style.display="inline";
-    } else if(__xl_reboot_check == "2"){
+    } else if(__xraylite_reboot_check == "2"){
         E('_xraylite_basic_week_pre').style.display="inline";
         E('_xraylite_basic_day_pre').style.display="none";
         E('_xraylite_basic_time_pre').style.display="inline";
@@ -2621,7 +2621,7 @@ function status_onchange(){
         E('_xraylite_basic_custom_pre').style.display="none";
         E('xraylite_basic_time_hour').style.display="inline";
         E('_xraylite_basic_send_text').style.display="inline";
-    } else if(__xl_reboot_check == "3"){
+    } else if(__xraylite_reboot_check == "3"){
         E('_xraylite_basic_week_pre').style.display="none";
         E('_xraylite_basic_day_pre').style.display="inline";
         E('_xraylite_basic_time_pre').style.display="inline";
@@ -2629,7 +2629,7 @@ function status_onchange(){
         E('_xraylite_basic_custom_pre').style.display="none";
         E('xraylite_basic_time_hour').style.display="inline";
         E('_xraylite_basic_send_text').style.display="inline";
-    } else if(__xl_reboot_check == "4"){
+    } else if(__xraylite_reboot_check == "4"){
         E('_xraylite_basic_week_pre').style.display="none";
         E('_xraylite_basic_day_pre').style.display="none";
         E('_xraylite_basic_time_pre').style.display="none";
@@ -2659,7 +2659,7 @@ function status_onchange(){
             E('_xraylite_basic_send_text').style.display="inline";
             E('xraylite_basic_time_hour').style.display="inline";
         }
-    } else if(__xl_reboot_check == "5"){
+    } else if(__xraylite_reboot_check == "5"){
         E('_xraylite_basic_week_pre').style.display="none";
         E('_xraylite_basic_day_pre').style.display="none";
         E('_xraylite_basic_time_pre').style.display="inline";
@@ -2705,7 +2705,7 @@ function set_cron(action) {
 	if(action == 1){
 		//设定定时重启
 		db_xraylite["xraylite_basic_action"] = "16";
-		var cron_params1 = ["xl_reboot_check", "xraylite_basic_week", "xraylite_basic_day", "xraylite_basic_inter_min", "xraylite_basic_inter_hour", "xraylite_basic_inter_day", "xraylite_basic_inter_pre", "xraylite_basic_custom", "xraylite_basic_time_hour", "xraylite_basic_time_min"]; // 定时参数
+		var cron_params1 = ["xraylite_reboot_check", "xraylite_basic_week", "xraylite_basic_day", "xraylite_basic_inter_min", "xraylite_basic_inter_hour", "xraylite_basic_inter_day", "xraylite_basic_inter_pre", "xraylite_basic_custom", "xraylite_basic_time_hour", "xraylite_basic_time_min"]; // 定时参数
 		for (var i = 0; i < cron_params1.length; i++) {
 			dbus[cron_params1[i]] = E(cron_params1[i]).value;
 		}
@@ -3974,7 +3974,7 @@ taobao.com
 												<tr>
 													<th	width="20%">插件定时重启设定（实验）</th>
 													<td>
-														<select	id="xl_reboot_check" name="xl_reboot_check"	style="margin:0px 0px 0px 2px;"	class="input_option" onchange="status_onchange();" >
+														<select	id="xraylite_reboot_check" name="xraylite_reboot_check"	style="margin:0px 0px 0px 2px;"	class="input_option" onchange="status_onchange();" >
 															<option	value="0" selected>关闭</option>
 															<option	value="1">每天</option>
 															<option	value="2">每周</option>

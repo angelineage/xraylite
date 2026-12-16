@@ -151,6 +151,7 @@ echo_date 设置一些默认值
 [ -z "$xraylite_acl_default_mode" ] && [ -z "$xraylite_basic_mode" ] && dbus set xraylite_acl_default_mode=1
 [ -z "$xraylite_acl_default_port" ] && dbus set xraylite_acl_default_port=all
 [ "$xraylite_basic_v2ray_network" == "ws_hd" ] && dbus set xraylite_basic_v2ray_network="ws"
+[ -z "$(dbus get xraylite_reboot_check)" ] && [ -n "$(dbus get xl_reboot_check)" ] && dbus set xraylite_reboot_check="$(dbus get xl_reboot_check)"
 
 # 移除一些没用的值
 dbus remove xraylite_basic_version

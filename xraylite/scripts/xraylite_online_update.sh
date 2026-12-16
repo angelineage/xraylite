@@ -98,56 +98,32 @@ prepare(){
 	echo_date 如果节点数量过多，此处可能需要等待较长时间，请耐心等待...
 	rm -rf /tmp/xraylite_conf.sh
 	touch /tmp/xraylite_conf.sh
-	chmod +x /tmp/xraylite_conf.sh
+	chmod 700 /tmp/xraylite_conf.sh
+	_conf_fields="method name password port ss_v2ray server group v2ray_use_json v2ray_uuid v2ray_alterid v2ray_security v2ray_network v2ray_headtype_tcp v2ray_serviceName v2ray_headtype_kcp v2ray_network_path v2ray_network_host v2ray_network_security allowinsecure v2ray_mux_enable v2ray_mux_concurrency v2ray_json trojan_binary trojan_network trojan_sni type v2ray_protocol v2ray_network_tlshost v2ray_network_flow v2ray_xhttp_mode v2ray_xhttp_extra fingerprint xray_publicKey xray_shortId"
+	emit_conf_set(){
+		local _f="$1" _old="$2" _new="$3" _v _b64
+		_v="$(dbus get "xraylite_conf_${_f}_${_old}")"
+		[ -z "$_v" ] && return 0
+		_b64="$(printf '%s' "$_v" | base64 | tr -d '\n\r')"
+		printf "dbus set xraylite_conf_%s_%s=\"\$(printf '%%s' '%s' | base64 -d)\"\n" "$_f" "$_new" "$_b64" >> /tmp/xraylite_conf.sh
+	}
 	echo "#!/bin/sh" >> /tmp/xraylite_conf.sh
 	valid_nus=`dbus list xraylite_conf_|grep _name_ | cut -d "=" -f1|cut -d "_" -f4|sort -n`
 	q=1
 	for nu in $valid_nus
 	do
 		[[ $nu -gt 1000 ]] && group_index_node=$((nu/1000*1000))
-		[[ $nu -gt 1000 ]] && [[ $nu -gt $group_index_node ]] && [[ $q -lt $group_index_node ]]  && q=$((q%1000+group_index_node))
-		[ -n "$(dbus get xraylite_conf_method_$nu)" ] && echo dbus set xraylite_conf_method_$q=$(dbus get xraylite_conf_method_$nu) >> /tmp/xraylite_conf.sh
-		[ -n "$(dbus get xraylite_conf_name_$nu)" ] && echo dbus set xraylite_conf_name_$q=$(dbus get xraylite_conf_name_$nu) >> /tmp/xraylite_conf.sh
-		[ -n "$(dbus get xraylite_conf_password_$nu)" ] && echo dbus set xraylite_conf_password_$q=$(dbus get xraylite_conf_password_$nu) >> /tmp/xraylite_conf.sh
-		[ -n "$(dbus get xraylite_conf_port_$nu)" ] && echo dbus set xraylite_conf_port_$q=$(dbus get xraylite_conf_port_$nu) >> /tmp/xraylite_conf.sh
-		[ -n "$(dbus get xraylite_conf_ss_v2ray_$nu)" ] && echo dbus set xraylite_conf_ss_v2ray_$q=$(dbus get xraylite_conf_ss_v2ray_$nu)  >> /tmp/xraylite_conf.sh
-		[ -n "$(dbus get xraylite_conf_server_$nu)" ] && echo dbus set xraylite_conf_server_$q=$(dbus get xraylite_conf_server_$nu) >> /tmp/xraylite_conf.sh
-		[ -n "$(dbus get xraylite_conf_group_$nu)" ] && echo dbus set xraylite_conf_group_$q=$(dbus get xraylite_conf_group_$nu) >> /tmp/xraylite_conf.sh
-		[ -n "$(dbus get xraylite_conf_v2ray_use_json_$nu)" ] && echo dbus set xraylite_conf_v2ray_use_json_$q=$(dbus get xraylite_conf_v2ray_use_json_$nu) >> /tmp/xraylite_conf.sh
-		[ -n "$(dbus get xraylite_conf_v2ray_uuid_$nu)" ] && echo dbus set xraylite_conf_v2ray_uuid_$q=$(dbus get xraylite_conf_v2ray_uuid_$nu) >> /tmp/xraylite_conf.sh
-		[ -n "$(dbus get xraylite_conf_v2ray_alterid_$nu)" ] && echo dbus set xraylite_conf_v2ray_alterid_$q=$(dbus get xraylite_conf_v2ray_alterid_$nu) >> /tmp/xraylite_conf.sh
-		[ -n "$(dbus get xraylite_conf_v2ray_security_$nu)" ] && echo dbus set xraylite_conf_v2ray_security_$q=$(dbus get xraylite_conf_v2ray_security_$nu) >> /tmp/xraylite_conf.sh
-		[ -n "$(dbus get xraylite_conf_v2ray_network_$nu)" ] && echo dbus set xraylite_conf_v2ray_network_$q=$(dbus get xraylite_conf_v2ray_network_$nu) >> /tmp/xraylite_conf.sh
-		[ -n "$(dbus get xraylite_conf_v2ray_headtype_tcp_$nu)" ] && echo dbus set xraylite_conf_v2ray_headtype_tcp_$q=$(dbus get xraylite_conf_v2ray_headtype_tcp_$nu) >> /tmp/xraylite_conf.sh
-		[ -n "$(dbus get xraylite_conf_v2ray_serviceName_$nu)" ] && echo dbus set xraylite_conf_v2ray_serviceName_$q=$(dbus get xraylite_conf_v2ray_serviceName_$nu) >> /tmp/xraylite_conf.sh		
-		[ -n "$(dbus get xraylite_conf_v2ray_headtype_kcp_$nu)" ] && echo dbus set xraylite_conf_v2ray_headtype_kcp_$q=$(dbus get xraylite_conf_v2ray_headtype_kcp_$nu) >> /tmp/xraylite_conf.sh
-		[ -n "$(dbus get xraylite_conf_v2ray_network_path_$nu)" ] && echo dbus set xraylite_conf_v2ray_network_path_$q=$(dbus get xraylite_conf_v2ray_network_path_$nu) >> /tmp/xraylite_conf.sh
-		[ -n "$(dbus get xraylite_conf_v2ray_network_host_$nu)" ] && echo dbus set xraylite_conf_v2ray_network_host_$q=$(dbus get xraylite_conf_v2ray_network_host_$nu) >> /tmp/xraylite_conf.sh
-		[ -n "$(dbus get xraylite_conf_v2ray_network_security_$nu)" ] && echo dbus set xraylite_conf_v2ray_network_security_$q=$(dbus get xraylite_conf_v2ray_network_security_$nu) >> /tmp/xraylite_conf.sh
-		[ -n "$(dbus get xraylite_conf_allowinsecure_$nu)" ] && echo dbus set xraylite_conf_allowinsecure_$q=$(dbus get xraylite_conf_allowinsecure_$nu) >> /tmp/xraylite_conf.sh
-		[ -n "$(dbus get xraylite_conf_v2ray_mux_enable_$nu)" ] && echo dbus set xraylite_conf_v2ray_mux_enable_$q=$(dbus get xraylite_conf_v2ray_mux_enable_$nu) >> /tmp/xraylite_conf.sh
-		[ -n "$(dbus get xraylite_conf_v2ray_mux_concurrency_$nu)" ] && echo dbus set xraylite_conf_v2ray_mux_concurrency_$q=$(dbus get xraylite_conf_v2ray_mux_concurrency_$nu) >> /tmp/xraylite_conf.sh
-		[ -n "$(dbus get xraylite_conf_v2ray_json_$nu)" ] && echo dbus set xraylite_conf_v2ray_json_$q=$(dbus get xraylite_conf_v2ray_json_$nu) >> /tmp/xraylite_conf.sh
-		[ -n "$(dbus get xraylite_conf_trojan_binary_$nu)" ] && echo dbus set xraylite_conf_trojan_binary_$q=$(dbus get xraylite_conf_trojan_binary_$nu)  >> /tmp/xraylite_conf.sh
-		[ -n "$(dbus get xraylite_conf_trojan_network_$nu)" ] && echo dbus set xraylite_conf_trojan_network_$q=$(dbus get xraylite_conf_trojan_network_$nu)  >> /tmp/xraylite_conf.sh
-		[ -n "$(dbus get xraylite_conf_trojan_sni_$nu)" ] && echo dbus set xraylite_conf_trojan_sni_$q=$(dbus get xraylite_conf_trojan_sni_$nu)  >> /tmp/xraylite_conf.sh	
-		[ -n "$(dbus get xraylite_conf_type_$nu)" ] && echo dbus set xraylite_conf_type_$q=$(dbus get xraylite_conf_type_$nu) >> /tmp/xraylite_conf.sh
-		[ -n "$(dbus get xraylite_conf_v2ray_protocol_$nu)" ] && echo dbus set xraylite_conf_v2ray_protocol_$q=$(dbus get xraylite_conf_v2ray_protocol_$nu) >> /tmp/xraylite_conf.sh
-		[ -n "$(dbus get xraylite_conf_v2ray_network_tlshost_$nu)" ] && echo dbus set xraylite_conf_v2ray_network_tlshost_$q=$(dbus get xraylite_conf_v2ray_network_tlshost_$nu)  >> /tmp/xraylite_conf.sh	
-		[ -n "$(dbus get xraylite_conf_v2ray_network_flow_$nu)" ] && echo dbus set xraylite_conf_v2ray_network_flow_$q=$(dbus get xraylite_conf_v2ray_network_flow_$nu)  >> /tmp/xraylite_conf.sh	
-		[ -n "$(dbus get xraylite_conf_v2ray_xhttp_mode_$nu)" ] && echo "dbus set xraylite_conf_v2ray_xhttp_mode_$q=\"$(dbus get xraylite_conf_v2ray_xhttp_mode_$nu)\"" >> /tmp/xraylite_conf.sh
-		[ -n "$(dbus get xraylite_conf_v2ray_xhttp_extra_$nu)" ] && echo "dbus set xraylite_conf_v2ray_xhttp_extra_$q=\"$(dbus get xraylite_conf_v2ray_xhttp_extra_$nu)\"" >> /tmp/xraylite_conf.sh
-		[ -n "$(dbus get xraylite_conf_fingerprint_$nu)" ] && echo dbus set xraylite_conf_fingerprint_$q=$(dbus get xraylite_conf_fingerprint_$nu)  >> /tmp/xraylite_conf.sh			
-		[ -n "$(dbus get xraylite_conf_xray_publicKey_$nu)" ] && echo dbus set xraylite_conf_xray_publicKey_$q=$(dbus get xraylite_conf_xray_publicKey_$nu)  >> /tmp/xraylite_conf.sh
-		[ -n "$(dbus get xraylite_conf_xray_shortId_$nu)" ] && echo dbus set xraylite_conf_xray_shortId_$q=$(dbus get xraylite_conf_xray_shortId_$nu)  >> /tmp/xraylite_conf.sh
-
+		[[ $nu -gt 1000 ]] && [[ $nu -gt $group_index_node ]] && [[ $q -lt $group_index_node ]] && q=$((q%1000+group_index_node))
+		for _f in $_conf_fields; do
+			emit_conf_set "$_f" "$nu" "$q"
+		done
 		echo "#------------------------" >> /tmp/xraylite_conf.sh
 		if [ "$nu" == "$xraylite_conf_node" ];then
-			echo dbus set xraylite_conf_node=$q >> /tmp/xraylite_conf.sh
+			echo "dbus set xraylite_conf_node=$q" >> /tmp/xraylite_conf.sh
 		fi
 		let q+=1
 	done
-	#echo $q
+
 	# -----------------
 	# 2 清除已有的ss节点配置
 	echo_date 一些必要的检查工作...
@@ -160,8 +136,10 @@ prepare(){
 	# -----------------
 	# 3 应用之前提取的干净的ss配置
 	echo_date 检查完毕！节点信息备份在/koolshare/configs/ss_conf.sh
-	</tmp/xraylite_conf.sh sed -e 's/=/=\"/' -e 's/$/\"/g' > /koolshare/configs/ss_conf.sh
-	sh /koolshare/configs/ss_conf.sh
+	cp /tmp/xraylite_conf.sh /koolshare/configs/ss_conf.sh
+	chmod 600 /koolshare/configs/ss_conf.sh
+	sh /tmp/xraylite_conf.sh
+	rm -f /tmp/xraylite_conf.sh
 	# ==============================
 }
 
@@ -872,14 +850,14 @@ get_oneline_rule_now(){
 		socksopen_b=`netstat -nlp|grep -w 23456|grep -E "xray"`
 		if [ -n "$socksopen_b" ];then
 			echo_date "使用$(get_type_name $xraylite_basic_type)提供的socks代理网络下载..."
-			curl -k --connect-timeout 8 -s -A "v2rayN" -L --socks5-hostname 127.0.0.1:23456 $ssr_subscribe_link > /tmp/xl_subscribe_file.txt
+			curl -k --connect-timeout 8 --max-time 60 -s -A "v2rayN" -L --socks5-hostname 127.0.0.1:23456 $ssr_subscribe_link > /tmp/xl_subscribe_file.txt
 		else
 			echo_date "没有可用的socks5代理端口，改用常规网络下载..."
-			curl -k --connect-timeout 8 -s -A "v2rayN" -L $ssr_subscribe_link > /tmp/xl_subscribe_file.txt
+			curl -k --connect-timeout 8 --max-time 60 -s -A "v2rayN" -L $ssr_subscribe_link > /tmp/xl_subscribe_file.txt
 		fi
 	else
 		echo_date "使用常规网络下载..."
-		curl -k --connect-timeout 8 -s -A "v2rayN" -L $ssr_subscribe_link > /tmp/xl_subscribe_file.txt
+		curl -k --connect-timeout 8 --max-time 60 -s -A "v2rayN" -L $ssr_subscribe_link > /tmp/xl_subscribe_file.txt
 	fi
 
 	#虽然为0但是还是要检测下是否下载到正确的内容
@@ -890,9 +868,9 @@ get_oneline_rule_now(){
 			echo_date 订阅链接可能有跳转，尝试更换wget进行下载...
 			rm /tmp/xl_subscribe_file.txt
 			if [ "`echo $ssr_subscribe_link|grep ^https`" ];then
-				wget --no-check-certificate -qO /tmp/xl_subscribe_file.txt $ssr_subscribe_link
+				wget --no-check-certificate -T 30 -qO /tmp/xl_subscribe_file.txt $ssr_subscribe_link
 			else
-				wget -qO /tmp/xl_subscribe_file.txt $ssr_subscribe_link
+				wget -T 30 -qO /tmp/xl_subscribe_file.txt $ssr_subscribe_link
 			fi
 		fi
 		#下载为空...
@@ -1077,11 +1055,11 @@ start_update(){
 		if [ -f "/tmp/group_info.txt" ];then
 			for local_group in $local_groups
 			do
-				MATCH=`</tmp/group_info.txt grep $local_group`
+				MATCH=`grep -Fx -- "$local_group" /tmp/group_info.txt 2>/dev/null`
 				if [ -z "$MATCH" ];then
 					echo_date "==================================================================="
 					echo_date 【$local_group】 节点已经不再订阅，将进行删除... 
-					confs_nu=`dbus list xrayliteconf |grep "$local_group"| cut -d "=" -f 1|cut -d "_" -f 4`
+					confs_nu=`dbus list xraylite_conf_group_ | while IFS="=" read -r _k _v; do [ "$_v" = "$local_group" ] && echo "${_k##*_}"; done`
 					for conf_nu in $confs_nu
 					do
 						dbus remove xraylite_conf_group_$conf_nu
@@ -1119,7 +1097,7 @@ start_update(){
 						dbus remove xraylite_conf_xray_shortId_$conf_nu
 					done
 					# 删除不再订阅节点的group信息
-					confs_nu_2=`dbus list xraylite_online_group_|grep "$local_group"| cut -d "=" -f 1|cut -d "_" -f 4`
+					confs_nu_2=`dbus list xraylite_online_group_ | while IFS="=" read -r _k _v; do [ "$_v" = "$local_group" ] && echo "${_k##*_}"; done`
 					if [ -n "$confs_nu_2" ];then
 						for conf_nu_2 in $confs_nu_2
 						do

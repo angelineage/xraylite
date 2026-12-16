@@ -9,6 +9,11 @@ alias echo_date='echo 【$(TZ=UTC-8 date -R +%Y年%m月%d日\ %X)】:'
 
 # Xray-only：内核固定为 xray
 core_bin="xray"
+cleanup_update(){
+	rm -rf "/tmp/${core_bin}" "/tmp/${core_bin}_latest_info.txt" 2>/dev/null
+	dbus remove xraylite_binary_update 2>/dev/null
+}
+trap cleanup_update 0
 
 get_bin_version() {
 	${core_bin} -version 2>/dev/null | head -n 1 | cut -d " " -f2 | sed 's/v//g'
@@ -21,10 +26,10 @@ url_back=""
 socksopen_b=`netstat -nlp|grep -w 23456|grep -E "xray"`
 if [ -n "$socksopen_b" ] && [ "$xraylite_basic_online_links_goss" == "1" ];then
 	echo_date "代理有开启，将使用代理网络..."
-	alias curlxx='curl --connect-timeout 8 -k --socks5-hostname 127.0.0.1:23456 '
+	alias curlxx='curl --connect-timeout 8 --max-time 300 -k --socks5-hostname 127.0.0.1:23456 '
 else
 	echo_date "使用常规网络下载..."
-	alias curlxx='curl --connect-timeout 8 -k'
+	alias curlxx='curl --connect-timeout 8 --max-time 300 -k'
 fi
 
 get_latest_version(){
@@ -59,7 +64,7 @@ get_latest_version(){
 			[ -n "$V2RAY_LOCAL_VER" ] && dbus set xraylite_basic_${core_bin}_version="$V2RAY_LOCAL_VER"
 			echo_date "${core_bin}已安装版本已经是最新，退出更新程序!"
 		fi
-		[ -f "/tmp/${core_bin}" ] &&  rm -rf /tmp/${core_bin}
+		[ -d "/tmp/${core_bin}" ] && rm -rf /tmp/${core_bin}
 	else
 		echo_date "获取${core_bin}最新版本信息失败！使用备用服务器检测！"
 		get_latest_version_backup

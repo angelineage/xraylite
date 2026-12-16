@@ -27,7 +27,8 @@ case "$f_code" in
 		STATUS_F="异常（HTTP ${f_code}）"
 	;;
 esac
-dbus set xraylite_status_foreign="$STATUS_F"
+_old_f=$(dbus get xraylite_status_foreign 2>/dev/null)
+[ "$_old_f" != "$STATUS_F" ] && dbus set xraylite_status_foreign="$STATUS_F"
 
 # --- 国内连通性：直连国内 generate_204 ---
 up_s=$(now_ms)
@@ -45,6 +46,7 @@ case "$d_code" in
 		STATUS_D="异常（HTTP ${d_code}）"
 	;;
 esac
-dbus set xraylite_status_domestic="$STATUS_D"
+_old_d=$(dbus get xraylite_status_domestic 2>/dev/null)
+[ "$_old_d" != "$STATUS_D" ] && dbus set xraylite_status_domestic="$STATUS_D"
 
 exit 0

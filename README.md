@@ -1,4 +1,4 @@
-# XrayLite 0.0.1 — 轻量 Xray 插件 for koolshare Merlin 380 ARM
+# XrayLite 0.0.2 — 轻量 Xray 插件 for koolshare Merlin 380 ARM
 
 基于 fancyss_arm380 精简重构：**仅保留 Xray 内核**，移除 SS / SSR / KoolGame / NaiveProxy / Hysteria2 / AnyTLS / haproxy 负载均衡等全部非 Xray 组件。
 
@@ -59,3 +59,14 @@ upx-3.94 --lzma -9 -o bin/xlbox xlbox
 离线安装包位于 `380_armv5_packge/latest/xraylite.tar.gz`（源码目录 `xraylite/`），仅适用于 koolshare 梅林 380（内核 2.6.36.4、armv7）平台。在软件中心选择离线安装即可。从旧版 shadowsocks 升级时，节点、订阅、模式、ACL 配置会自动迁移到 `xraylite_*` 命名空间。
 
 支持机型：RT-AC56U / AC68U / AC66U-B1 / AC1900P / AC87U / AC88U / AC3100 / AC3200 / AC5300；Netgear R6300V2 / R6400 / R6900 / R7000 / R8000 / R8500；Linksys EA6200~EA6900；华为 WS880。
+
+## 更新记录
+
+### 0.0.2
+- 修复：定时重启与“重启触发动作”变量名不一致导致功能不生效，并兼容旧键迁移。
+- 修复：UDP 分流在 gfwlist / 大陆白名单 / 游戏 / 全局 / 回国模式下与对应 TCP 模式保持一致。
+- 修复：TLS Hello Fragment 生成的 fragment 出站未接入主出站（VLESS / VMess / Trojan / Trojan-Go）。
+- 修复：节点域名解析失败被误判为 IP 变化而重启插件，解析失败时改为跳过本轮检测。
+- 修复：删除已取消订阅来源的节点；iptables 行号倒序清理；自定义 JSON 解析回退域名错误。
+- 修复：节点测速端口等待与并发锁；内核更新失败清理与状态复位；LAN 掩码非 /24 时标记计算错误。
+- 安全：`v2ray.json` 权限收紧为 600，订阅节点重排改为 base64 安全转义。

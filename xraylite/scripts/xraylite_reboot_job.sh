@@ -4,6 +4,7 @@
 # by sadog (sadoneli@gmail.com)	from koolshare.cn
 
 eval `dbus export xraylite`
+[ -z "$xraylite_reboot_check" ] && xraylite_reboot_check=$(dbus get xl_reboot_check 2>/dev/null)
 source /koolshare/scripts/base.sh
 alias echo_date='echo 【$(TZ=UTC-8 date -R +%Y年%m月%d日\ %X)】:'
 
@@ -17,18 +18,18 @@ remove_xl_reboot_job(){
 }
 
 set_xl_reboot_job(){
-	if [[ "${xl_reboot_check}" == "0" ]]; then
+	if [[ "${xraylite_reboot_check}" == "0" ]]; then
 		remove_xl_reboot_job
-	elif [[ "${xl_reboot_check}" == "1" ]]; then
+	elif [[ "${xraylite_reboot_check}" == "1" ]]; then
 		echo_date 【XrayLite】：设置每天${xraylite_basic_time_hour}时${xraylite_basic_time_min}分重启插件...
 		cru a xl_reboot ${xraylite_basic_time_min} ${xraylite_basic_time_hour}" * * * /bin/sh /koolshare/xraylite/xraylite_config.sh restart"
-	elif [[ "${xl_reboot_check}" == "2" ]]; then
+	elif [[ "${xraylite_reboot_check}" == "2" ]]; then
 		echo_date 【XrayLite】：设置每周${xraylite_basic_week}的${xraylite_basic_time_hour}时${xraylite_basic_time_min}分重启插件...
 		cru a xl_reboot ${xraylite_basic_time_min} ${xraylite_basic_time_hour}" * * "${xraylite_basic_week}" /bin/sh /koolshare/xraylite/xraylite_config.sh restart"
-	elif [[ "${xl_reboot_check}" == "3" ]]; then
+	elif [[ "${xraylite_reboot_check}" == "3" ]]; then
 		echo_date 【XrayLite】：设置每月${xraylite_basic_day}日${xraylite_basic_time_hour}时${xraylite_basic_time_min}分重启插件...
 		cru a xl_reboot ${xraylite_basic_time_min} ${xraylite_basic_time_hour} ${xraylite_basic_day}" * * /bin/sh /koolshare/xraylite/xraylite_config.sh restart"
-	elif [[ "${xl_reboot_check}" == "4" ]]; then
+	elif [[ "${xraylite_reboot_check}" == "4" ]]; then
 		if [[ "${xraylite_basic_inter_pre}" == "1" ]]; then
 			echo_date 【XrayLite】：设置每隔${xraylite_basic_inter_min}分钟重启插件...
 			cru a xl_reboot "*/"${xraylite_basic_inter_min}" * * * * /bin/sh /koolshare/xraylite/xraylite_config.sh restart"
@@ -39,7 +40,7 @@ set_xl_reboot_job(){
 			echo_date 【XrayLite】：设置每隔${xraylite_basic_inter_day}天${xraylite_basic_inter_hour}小时${xraylite_basic_time_min}分钟重启插件...
 			cru a xl_reboot ${xraylite_basic_time_min} ${xraylite_basic_time_hour}" */"${xraylite_basic_inter_day} " * * /bin/sh /koolshare/xraylite/xraylite_config.sh restart"
 		fi
-	elif [[ "${xl_reboot_check}" == "5" ]]; then
+	elif [[ "${xraylite_reboot_check}" == "5" ]]; then
 		check_custom_time=`dbus get xraylite_basic_custom | base64 -d`
 		echo_date 【XrayLite】：设置每天${check_custom_time}时的${xraylite_basic_time_min}分重启插件...
 		cru a xl_reboot ${xraylite_basic_time_min} ${check_custom_time}" * * * /bin/sh /koolshare/xraylite/xraylite_config.sh restart"
@@ -73,21 +74,34 @@ set_ss_trigger_job(){
 }
 
 get_server_resolver(){
-	[ "$xraylite_basic_server_resolver" == "1" ] && RESOLVER="114.114.114.114"
-	[ "$xraylite_basic_server_resolver" == "2" ] && RESOLVER="223.5.5.5"
-	[ "$xraylite_basic_server_resolver" == "3" ] && RESOLVER="223.6.6.6"
-	[ "$xraylite_basic_server_resolver" == "4" ] && RESOLVER="114.114.114.114"
-	[ "$xraylite_basic_server_resolver" == "5" ] && RESOLVER="114.114.115.115"
-	[ "$xraylite_basic_server_resolver" == "6" ] && RESOLVER="1.2.4.8"
-	[ "$xraylite_basic_server_resolver" == "7" ] && RESOLVER="210.2.4.8"
-	[ "$xraylite_basic_server_resolver" == "8" ] && RESOLVER="117.50.11.11"
-	[ "$xraylite_basic_server_resolver" == "9" ] && RESOLVER="117.50.22.22"
-	[ "$xraylite_basic_server_resolver" == "10" ] && RESOLVER="180.76.76.76"
-	[ "$xraylite_basic_server_resolver" == "11" ] && RESOLVER="119.29.29.29"
-	[ "$xraylite_basic_server_resolver" == "13" ] && RESOLVER="8.8.8.8"
-	[ "$xraylite_basic_server_resolver" == "12" ] && {
-		[ -n "$xraylite_basic_server_resolver_user" ] && RESOLVER="$xraylite_basic_server_resolver_user" || RESOLVER="114.114.114.114"
-	}
+	RESOLVER=""
+	case "$xraylite_basic_server_resolver" in
+	1)
+		# 与运行时一致：运营商DNS【自动获取】（wan0_dns 中第一个非保留地址）
+		local _d
+		for _d in $(nvram get wan0_dns 2>/dev/null | tr ' ' '\n'); do
+			case "$_d" in ''|0.0.0.0|127.0.0.1) continue;; esac
+			echo "$_d" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$' || continue
+			echo "$_d" | grep -Eq '^(10\.|127\.|169\.254\.|172\.(1[6-9]|2[0-9]|3[01])\.|192\.168\.)' && continue
+			RESOLVER="$_d"
+			break
+		done
+		[ -z "$RESOLVER" ] && RESOLVER="114.114.114.114"
+	;;
+	2) RESOLVER="223.5.5.5" ;;
+	3) RESOLVER="223.6.6.6" ;;
+	4) RESOLVER="114.114.114.114" ;;
+	5) RESOLVER="114.114.115.115" ;;
+	6) RESOLVER="1.2.4.8" ;;
+	7) RESOLVER="210.2.4.8" ;;
+	8) RESOLVER="117.50.11.11" ;;
+	9) RESOLVER="117.50.22.22" ;;
+	10) RESOLVER="180.76.76.76" ;;
+	11) RESOLVER="119.29.29.29" ;;
+	13) RESOLVER="8.8.8.8" ;;
+	12) [ -n "$xraylite_basic_server_resolver_user" ] && RESOLVER="$xraylite_basic_server_resolver_user" || RESOLVER="114.114.114.114" ;;
+	*) RESOLVER="114.114.114.114" ;;
+	esac
 	echo $RESOLVER
 }
 
@@ -96,13 +110,12 @@ check_ip(){
 		HOST=`cat /tmp/xraylite_host.conf | cut -d "/" -f2`
 		OLD_IP=`cat /tmp/xraylite_host.conf | cut -d "/" -f3`
 		if [ -n "$HOST" ] && [ -n "$OLD_IP" ];then
-			NEW_IP=`nslookup "$HOST"  $get_server_resolver | sed '1,4d' | awk '{print $3}' | grep -v :|awk 'NR==1{print}'`
-			if [ "$?" == "0" ];then
-				NEW_IP=`echo $NEW_IP|grep -E "([0-9]{1,3}[\.]){3}[0-9]{1,3}|:"`
-			else
-				logger 【XrayLite插件触发重启功能】：SS服务器域名解析失败！
+			RESOLVER=$(get_server_resolver)
+			NEW_IP=`nslookup "$HOST" "$RESOLVER" 2>/dev/null | sed '1,4d' | awk '{print $3}' | grep -E '^([0-9]{1,3}\.){3}[0-9]{1,3}$' | head -n1`
+			if [ -z "$NEW_IP" ];then
+				logger 【XrayLite插件触发重启功能】：SS服务器域名解析失败（DNS:$RESOLVER），跳过本次检测！
+				return 0
 			fi
-
 			if [ "$OLD_IP"x == "$NEW_IP"x ];then
 				logger 【XrayLite插件触发重启功能】：服务器ip地址未发生变化，不进行任何操作！
 			else

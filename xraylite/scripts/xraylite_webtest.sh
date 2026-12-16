@@ -7,6 +7,13 @@ source /koolshare/scripts/base.sh
 eval `dbus export xraylite_conf`
 alias echo_date='echo 【$(TZ=UTC-8 date -R +%Y年%m月%d日\ %X)】:'
 
+LOCK_FILE=/tmp/xraylite_webtest.lock
+exec 233>"$LOCK_FILE"
+flock -n 233 || {
+	echo_date "已有测速任务在运行，请稍候再试！"
+	exit 1
+}
+
 case "$xraylite_conf_test_domain" in
 	https://www.google.com.hk/)
 		latency_test_url="https://www.google.com/generate_204"
@@ -366,6 +373,8 @@ create_v2ray_json(){
 	local reality="null"
 	local vless_flow=""
 	local xhttp="null"
+	local mux_conc=$(eval echo \$xraylite_conf_v2ray_mux_concurrency_$nu)
+	[ -z "$mux_conc" ] && mux_conc=8
 
 	# tcp和kcp下tlsSettings为null，ws和h2下tlsSettings
 	[ "$(eval echo \$xraylite_conf_v2ray_network_security_$nu)" = "none" ] && local xraylite_conf_v2ray_network_security=""
@@ -580,7 +589,7 @@ create_v2ray_json(){
 				},
 				"mux": {
 					"enabled": $(get_function_switch $(eval echo \$xraylite_conf_v2ray_mux_enable_$nu)),
-					"concurrency": 8
+					"concurrency": $mux_conc
 				}
 			}
 		]
@@ -624,7 +633,7 @@ create_v2ray_json(){
 				},
 				"mux": {
 					"enabled": $(get_function_switch $(eval echo \$xraylite_conf_v2ray_mux_enable_$nu)),
-					"concurrency": 8
+					"concurrency": $mux_conc
 				}
 			}
 		]
@@ -768,6 +777,18 @@ create_trojango_json(){
 
 
 
+# 等待测速 socks 端口就绪（最多 20 秒）
+wait_webtest_port(){
+	local i=0
+	while [ "$i" -lt 20 ]
+	do
+		netstat -nl 2>/dev/null | grep -q '[:.]23458[[:space:]]' && return 0
+		sleep 1
+		i=$((i + 1))
+	done
+	return 1
+}
+
 start_webtest(){
 	array1=`dbus get xraylite_conf_server_$nu`
 	array2=`dbus get xraylite_conf_port_$nu`
@@ -775,43 +796,39 @@ start_webtest(){
 	array12=`dbus get xraylite_conf_type_$nu`
 	array13=`dbus get xraylite_conf_v2ray_protocol_$nu`
 	array14=`dbus get xraylite_conf_trojan_binary_$nu`
+	local test_pid=""
 
-		if [ "$array12" == "3" ];then
-			create_v2ray_json
-			xray run -config=/tmp/tmp_v2ray.json >/dev/null 2>&1 &
-			local i=0
-			while [ "$i" -lt 20 ]
-			do
-				netstat -nl 2>/dev/null | grep -q '[:.]23458[[:space:]]' && break
-				sleep 1
-				i=$((i + 1))
-			done
-			if jq -e '.observatory? // empty' /tmp/tmp_v2ray.json >/dev/null 2>&1; then
-				sleep 5
-			fi
-			speed_test_curl
-			kill -9 `ps|grep 'xray' |grep 'tmp_v2ray'|awk '{print $1}'` >/dev/null 2>&1
-			rm -f /tmp/tmp_v2ray.json /tmp/v2ray_webtest_log.log
-		elif [ "$array12" == "4" -a "$array14" == "Trojan" ];then
-			create_trojan_json
-			xray run -config=/tmp/tmp_v2ray.json >/dev/null 2>&1 &
-			speed_test_curl
-			kill -9 `ps|grep xray|grep 'tmp_v2ray'|awk '{print $1}'` >/dev/null 2>&1
-			rm -f /tmp/tmp_v2ray.json /tmp/v2ray_webtest_log.log
-		elif [ "$array12" == "4" ] && echo "$array14" | grep -q "^Trojan-Go";then
-			create_trojango_json
-			xray run -config=/tmp/tmp_v2ray.json >/dev/null 2>&1 &
-			local i=0
-			while [ "$i" -lt 20 ]
-			do
-				netstat -nl 2>/dev/null | grep -q '[:.]23458[[:space:]]' && break
-				sleep 1
-				i=$((i + 1))
-			done
-			speed_test_curl
-			kill -9 `ps|grep xray|grep 'tmp_v2ray'|awk '{print $1}'` >/dev/null 2>&1
-			rm -f /tmp/tmp_v2ray.json /tmp/v2ray_webtest_log.log
+	if [ "$array12" == "3" ];then
+		create_v2ray_json
+		xray run -config=/tmp/tmp_v2ray.json >/dev/null 2>&1 &
+		test_pid=$!
+		wait_webtest_port
+		if jq -e '.observatory? // empty' /tmp/tmp_v2ray.json >/dev/null 2>&1; then
+			sleep 5
 		fi
+		speed_test_curl
+		kill -9 "$test_pid" 2>/dev/null
+		wait "$test_pid" 2>/dev/null
+		rm -f /tmp/tmp_v2ray.json /tmp/v2ray_webtest_log.log
+	elif [ "$array12" == "4" -a "$array14" == "Trojan" ];then
+		create_trojan_json
+		xray run -config=/tmp/tmp_v2ray.json >/dev/null 2>&1 &
+		test_pid=$!
+		wait_webtest_port
+		speed_test_curl
+		kill -9 "$test_pid" 2>/dev/null
+		wait "$test_pid" 2>/dev/null
+		rm -f /tmp/tmp_v2ray.json /tmp/v2ray_webtest_log.log
+	elif [ "$array12" == "4" ] && echo "$array14" | grep -q "^Trojan-Go";then
+		create_trojango_json
+		xray run -config=/tmp/tmp_v2ray.json >/dev/null 2>&1 &
+		test_pid=$!
+		wait_webtest_port
+		speed_test_curl
+		kill -9 "$test_pid" 2>/dev/null
+		wait "$test_pid" 2>/dev/null
+		rm -f /tmp/tmp_v2ray.json /tmp/v2ray_webtest_log.log
+	fi
 }
 
 # start testing
