@@ -2,11 +2,9 @@ use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 use std::str::FromStr;
 
 pub const QTYPE_A: u16 = 1;
-pub const QTYPE_CNAME: u16 = 5;
 pub const QTYPE_AAAA: u16 = 28;
 pub const QTYPE_OPT: u16 = 41;
 pub const RCODE_NOERROR: u8 = 0;
-pub const RCODE_FORMERR: u8 = 1;
 pub const RCODE_SERVFAIL: u8 = 2;
 pub const RCODE_NXDOMAIN: u8 = 3;
 pub const RCODE_NOTIMP: u8 = 4;
@@ -182,7 +180,6 @@ pub fn build_upstream_query(
 #[derive(Debug, Clone)]
 pub struct RespInfo {
     pub rcode: u8,
-    pub tc: bool,
     pub ips: Vec<IpAddr>,
     /// minimum TTL among non-OPT records (0 if none)
     pub min_ttl: u32,
@@ -199,7 +196,6 @@ pub fn analyze_response(buf: &[u8]) -> Option<RespInfo> {
         return None;
     }
     let rcode = (flags & 0x000F) as u8;
-    let tc = flags & 0x0200 != 0;
     let qd = u16::from_be_bytes([buf[4], buf[5]]) as usize;
     let an = u16::from_be_bytes([buf[6], buf[7]]) as usize;
     let ns = u16::from_be_bytes([buf[8], buf[9]]) as usize;
@@ -242,7 +238,6 @@ pub fn analyze_response(buf: &[u8]) -> Option<RespInfo> {
     }
     Some(RespInfo {
         rcode,
-        tc,
         ips,
         min_ttl: if saw_rr && min_ttl != u32::MAX { min_ttl } else { 0 },
     })

@@ -211,7 +211,7 @@ xlctl watchdog [--once|--daemon] [--interval 60] [--cooldown 300] [--quiet] [--n
 - P2 规则规划器覆盖的是**静态可确定性规则**与 dnsmasq 配置文件内容；依赖实时系统状态的 ACL、KOOLPROXY/QOSO 插入、DNS 劫持、flush_nat 与软链仍由 shell 承担。
 - `status` 的 `--json` 输出格式目前未做兼容性承诺（供排障脚本使用）。
 - 本工具不修改 `xray` 配置语义之外的行为；`resolve_node_ip4json` 已改用 `xlctl json-server`，插件不再依赖 `jq`。
-- 当前 `main` 已包含 xlctl 集成；**尚未推送 GitHub、未 bump 版本号/重新打包**（版本仍为 0.0.3，发布操作需单独确认）。
+- 自 XrayLite 0.0.4 起随插件发布并打包（`xraylite/bin/xlctl`，UPX 3.94 `--lzma -9` → 289,848 字节）。
 
 ## 实机回归记录（R6300v2，2026-12-16）
 

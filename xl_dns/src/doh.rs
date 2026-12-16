@@ -109,23 +109,6 @@ struct HttpConn {
 }
 
 impl HttpConn {
-    async fn read_line_limited(&mut self, out: &mut Vec<u8>, limit: usize) -> Result<(), String> {
-        let mut line = Vec::new();
-        let n = self
-            .reader
-            .read_until(b'\n', &mut line)
-            .await
-            .map_err(|e| format!("read: {}", e))?;
-        if n == 0 {
-            return Err("eof".to_string());
-        }
-        if out.len() + line.len() > limit {
-            return Err("http header too large".to_string());
-        }
-        out.extend_from_slice(&line);
-        Ok(())
-    }
-
     async fn read_chunked(&mut self) -> Result<Vec<u8>, String> {
         let mut body = Vec::new();
         loop {
@@ -705,6 +688,7 @@ async fn socks5_connect(stream: &mut TcpStream, host: &str, port: u16) -> Result
     Ok(())
 }
 
+#[allow(deprecated)] // ring provider is required for static musl ARM builds
 pub fn build_tls_config() -> Arc<rustls::ClientConfig> {
     let mut roots = rustls::RootCertStore::empty();
     roots.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());

@@ -62,6 +62,7 @@ async fn main() {
         }
     };
 
+    #[allow(deprecated)] // ring provider is required for static musl ARM builds
     let _ = rustls::crypto::ring::default_provider().install_default();
 
     let cfg = match Config::load(&config_path) {

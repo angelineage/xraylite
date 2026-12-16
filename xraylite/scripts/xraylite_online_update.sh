@@ -13,11 +13,6 @@ LOCK_FILE=/tmp/online_update.lock
 DEL_SUBSCRIBE=0
 SOCKS_FLAG=0
 
-url_decode(){
-	local __u="$1"
-	[ -z "$__u" ] && __u=$(cat)
-	printf '%b' "$(printf '%s' "$__u" | tr '+' ' ' | sed 's/%\([0-9A-Fa-f][0-9A-Fa-f]\)/\\x\1/g')"
-}
 
 # ==============================
 # xraylite_conf_webtest_
@@ -182,10 +177,8 @@ dbus_update_if_diff() {
 ##################################################################################################
 
 
-
 ##################################################################################################
 ##################################################################################################
-
 
 
 ##################################################################################################
@@ -589,7 +582,6 @@ update_vless_config(){
 ##################################################################################################
 
 
-
 del_none_exist(){
 # "删除订阅服务器已经不存在的节点"
 	#[ -n "$group" ] && group_base64=`echo $group | base64 | tr -d '\n' | sed 's/ -//g'`
@@ -642,6 +634,8 @@ del_none_exist(){
 					dbus remove xraylite_conf_v2ray_serviceName_$localindex
 					dbus remove xraylite_conf_v2ray_network_security_$localindex
 					dbus remove xraylite_conf_v2ray_network_tlshost_$localindex
+					dbus remove xraylite_conf_v2ray_xhttp_mode_$localindex
+					dbus remove xraylite_conf_v2ray_xhttp_extra_$localindex
 					dbus remove xraylite_conf_v2ray_protocol_$localindex
 					dbus remove xraylite_conf_v2ray_security_$localindex
 					dbus remove xraylite_conf_v2ray_use_json_$localindex
@@ -715,6 +709,8 @@ remove_node_gap(){
 				[ -n "$(dbus get xraylite_conf_v2ray_protocol_$nu)" ] && dbus set xraylite_conf_v2ray_protocol_"$y"="$(dbus get xraylite_conf_v2ray_protocol_$nu)" && dbus remove xraylite_conf_v2ray_protocol_$nu
 				[ -n "$(dbus get xraylite_conf_v2ray_network_tlshost_$nu)" ] && dbus set xraylite_conf_v2ray_network_tlshost_"$y"="$(dbus get xraylite_conf_v2ray_network_tlshost_$nu)"  && dbus remove xraylite_conf_v2ray_network_tlshost_$nu
 				[ -n "$(dbus get xraylite_conf_v2ray_network_flow_$nu)" ] && dbus set xraylite_conf_v2ray_network_flow_"$y"="$(dbus get xraylite_conf_v2ray_network_flow_$nu)"  && dbus remove xraylite_conf_v2ray_network_flow_$nu
+				[ -n "$(dbus get xraylite_conf_v2ray_xhttp_mode_$nu)" ] && dbus set xraylite_conf_v2ray_xhttp_mode_"$y"="$(dbus get xraylite_conf_v2ray_xhttp_mode_$nu)" && dbus remove xraylite_conf_v2ray_xhttp_mode_$nu
+				[ -n "$(dbus get xraylite_conf_v2ray_xhttp_extra_$nu)" ] && dbus set xraylite_conf_v2ray_xhttp_extra_"$y"="$(dbus get xraylite_conf_v2ray_xhttp_extra_$nu)" && dbus remove xraylite_conf_v2ray_xhttp_extra_$nu
 				[ -n "$(dbus get xraylite_conf_xray_publicKey_$nu)" ] && dbus set xraylite_conf_xray_publicKey_"$y"="$(dbus get xraylite_conf_xray_publicKey_$nu)" && dbus remove xraylite_conf_xray_publicKey_$nu
 				[ -n "$(dbus get xraylite_conf_xray_shortId_$nu)" ] && dbus set xraylite_conf_xray_shortId_"$y"="$(dbus get xraylite_conf_xray_shortId_$nu)" && dbus remove xraylite_conf_xray_shortId_$nu
 
@@ -998,6 +994,9 @@ start_update(){
 						dbus remove xraylite_conf_allowinsecure_$conf_nu
 						dbus remove xraylite_conf_v2ray_network_$conf_nu
 						dbus remove xraylite_conf_v2ray_network_flow_$conf_nu
+						dbus remove xraylite_conf_v2ray_xhttp_mode_$conf_nu
+						dbus remove xraylite_conf_v2ray_xhttp_extra_$conf_nu
+						dbus remove xraylite_conf_use_kcp_$conf_nu
 						dbus remove xraylite_conf_v2ray_network_host_$conf_nu
 						dbus remove xraylite_conf_v2ray_network_path_$conf_nu
 						dbus remove xraylite_conf_v2ray_serviceName_$conf_nu						
@@ -1128,6 +1127,9 @@ remove_online(){
 		dbus remove xraylite_conf_allowinsecure_$remove_nu
 		dbus remove xraylite_conf_v2ray_network_$remove_nu
 		dbus remove xraylite_conf_v2ray_network_flow_$remove_nu
+		dbus remove xraylite_conf_v2ray_xhttp_mode_$remove_nu
+		dbus remove xraylite_conf_v2ray_xhttp_extra_$remove_nu
+		dbus remove xraylite_conf_use_kcp_$remove_nu
 		dbus remove xraylite_conf_v2ray_network_host_$remove_nu
 		dbus remove xraylite_conf_v2ray_network_path_$remove_nu
 		dbus remove xraylite_conf_v2ray_network_security_$remove_nu

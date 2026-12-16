@@ -46,15 +46,13 @@ fn write_output(path: &str, value: &Value) -> Result<(), String> {
     write_text_output_mode(path, &(text + "\n"), 0o600)
 }
 
-fn write_text_output(path: &str, text: &str) -> Result<(), String> {
-    write_text_output_mode(path, text, 0o600)
-}
-
 fn write_text_output_mode(path: &str, text: &str, mode: u32) -> Result<(), String> {
     if path == "-" {
         print!("{}", text);
         return Ok(());
     }
+    #[cfg(not(unix))]
+    let _ = mode;
     let p = Path::new(path);
     let mut f = fs::File::create(p).map_err(|e| format!("create {}: {}", path, e))?;
     f.write_all(text.as_bytes())

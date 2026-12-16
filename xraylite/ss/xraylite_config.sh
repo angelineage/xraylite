@@ -72,15 +72,6 @@ case "$xraylite_basic_type" in
 esac
 [ "$xraylite_basic_type" == "4" ] && echo "$xraylite_basic_trojan_binary" | grep -qv "^Trojan" && xraylite_basic_type="3"
 
-get_lan_cidr(){
-	netmask=`nvram get lan_netmask`
-	local x=${netmask##*255.}
-	set -- 0^^^128^192^224^240^248^252^254^ $(( (${#netmask} - ${#x})*2 )) ${x%%.*}
-	x=${1%%$3*}
-	suffix=$(( $2 + (${#x}/4) ))
-	#prefix=`nvram get lan_ipaddr | cut -d "." -f1,2,3`
-	echo $lan_ipaddr/$suffix
-}
 
 get_wan0_cidr(){
 	netmask=`nvram get wan0_netmask`
@@ -241,22 +232,6 @@ resolv_server_ip(){
 
 # create xraylite config file...
 
-get_type_name() {
-	case "$1" in
-		3) echo "xray" ;;
-		4) echo "trojan" ;;
-		*) echo "xray" ;;
-	esac
-}
-
-get_dns_name() {
-	case "$1" in
-		6) echo "xl_dns 纯 DoH" ;;
-		10) echo "xl_dns 分流+DoH" ;;
-		*) echo "xl_dns 分流+DoH" ;;
-	esac
-}
-
 
 normalize_dns_plan(){
 	# 在生成 Xray 和 dnsmasq 配置前统一旧方案，避免重复占用 DNS 端口。
@@ -394,15 +369,6 @@ EOF
 }
 #--------------------------------------------------------------------------------------
 
-detect_domain(){
-	domain1=`echo $1|grep -E "^https://|^http://|www|/"`
-	domain2=`echo $1|grep -E "\."`
-	if [ -n "$domain1" ] || [ -z "$domain2" ];then
-		return 1
-	else
-		return 0
-	fi
-}
 
 create_dnsmasq_conf(){
 	if [ "$xraylite_dns_china" == "1" ];then
@@ -529,52 +495,6 @@ auto_start(){
 }
 
 
-
-
-
-get_function_switch() {
-	case "$1" in
-		1)
-			echo "true"
-		;;
-		*)
-			echo "false"
-		;;
-	esac
-}
-
-get_ws_header() {
-	if [ -n "$1" ];then
-		echo {\"Host\": \"$1\"}
-	else
-		echo "null"
-	fi
-}
-
-get_h2_host() {
-	if [ -n "$1" ];then
-		echo [\"$1\"]
-	else
-		echo "null"
-	fi
-}
-
-get_path(){
-	if [ -n "$1" ];then
-		echo \"$1\"
-	else
-		echo "null"
-	fi
-}
-
-get_fingerprint(){
-	if [ -n "$1" ];then
-		echo \"$1\"
-	else
-		echo "null"
-	fi
-}
-
 resolve_node_ip4json(){	
 	
 	# 检测用户json的服务器ip地址（xlctl 替代 jq，输出 node_protocol / node_server）
@@ -619,45 +539,6 @@ resolve_node_ip4json(){
 			echo_date "+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++"
 		fi
 	
-}
-
-
-create_fragment_config(){
-	case "$xraylite_basic_fragment" in
-	1)
-		cat <<EOF
- ,{
-    "protocol": "freedom",
-    "settings": {
-        "fragment": {
-            "interval": "10-20",
-            "length": "50-100",
-            "packets": "tlshello"
-        },
-        "noises": [
-            {
-                "delay": "10-20",
-                "packet": "100-200",
-                "type": "rand"
-            }
-        ]
-    },
-    "streamSettings": {
-        "network": "tcp",
-        "security": "",
-        "sockopt": {
-            "TcpNoDelay": true,
-            "mark": 255
-        }
-    },
-    "tag": "fragment"
- }
-EOF
-		;;
-	*)
-		echo ""
-		;;
-	esac
 }
 
 
@@ -776,11 +657,6 @@ start_trojan() {
 }
 
 
-
-
-
-
-
 write_cron_job(){
 	sed -i '/xlupdate/d' /var/spool/cron/crontabs/* >/dev/null 2>&1
 	if [ "1" == "$xraylite_basic_rule_update" ]; then
@@ -885,7 +761,6 @@ flush_nat(){
 		iptables -t nat $_out_rule 2>/dev/null || break
 	done
 	iptables -t nat -X XRAYLITE_EXT > /dev/null 2>&1
-	#iptables -t nat -D PREROUTING -p udp -s $(get_lan_cidr) --dport 53 -j DNAT --to $lan_ipaddr >/dev/null 2>&1
 	# 清理DNS劫持规则和链
 	chromecast_nu=`iptables -t nat -L PREROUTING -v -n --line-numbers|grep "XRAYLITE_DNS_"|awk '{print $1}'|sort -rn`
 	if [ -n "$chromecast_nu" ]; then
@@ -1435,37 +1310,6 @@ apply_ss(){
 	# post-start
 	ss_post_start
 	echo_date ------------------------ 【XrayLite】 启动完毕 ------------------------
-}
-
-# for debug
-get_status(){
-	echo_date 
-	echo_date =========================================================
-	echo_date "PID of this script: $$"
-	echo_date "PPID of this script: $PPID"
-	echo_date ========== 本脚本的PID ==========
-	ps|grep $$|grep -v grep
-	echo_date ========== 本脚本的PPID ==========
-	ps|grep $PPID|grep -v grep
-	echo_date ========== 所有运行中的shell ==========
-	ps|grep "\.sh"|grep -v grep
-	echo_date ------------------------------------
-
-	WAN_ACTION=`ps|grep /jffs/scripts/wan-start|grep -v grep`
-	NAT_ACTION=`ps|grep /jffs/scripts/nat-start|grep -v grep`
-	WEB_ACTION=`ps|grep "xraylite_start.sh"|grep -v grep`
-	[ -n "$WAN_ACTION" ] && echo_date 路由器开机触发koolss重启！
-	[ -n "$NAT_ACTION" ] && echo_date 路由器防火墙触发koolss重启！
-	[ -n "$WEB_ACTION" ] && echo_date WEB提交操作触发koolss重启！
-	
-	iptables -nvL PREROUTING -t nat
-	iptables -nvL OUTPUT -t nat
-	iptables -nvL XRAYLITE -t nat
-	iptables -nvL XRAYLITE_EXT -t nat
-	iptables -nvL XRAYLITE_GFW -t nat
-	iptables -nvL XRAYLITE_CHN -t nat
-	iptables -nvL XRAYLITE_GAM -t nat
-	iptables -nvL XRAYLITE_GLO -t nat
 }
 
 # =========================================================================

@@ -3,7 +3,7 @@
 独立、单进程的 DNS 分流 + DoH 守护进程（Rust，静态单文件，运行期零外部依赖）。
 把原 `chinadns-ng`（国内/国外名单分流、防污染判定）与 `https_dns_proxy`（经 SOCKS5 的 DoH）合并为一个二进制，内置配置为 JSON，便于被 XrayLite、k3xray 或其他需要「国内直查 + 国外加密查询」的嵌入式项目复用。
 
-当前版本：`xl_dns 0.1.0`（随 XrayLite 0.0.3 发布；源码在 `xraylite-plugin/xl_dns/`）。
+当前版本：`xl_dns 0.1.0`（自 XrayLite 0.0.3 随插件发布，0.0.4 继续沿用；源码在 `xraylite-plugin/xl_dns/`）。
 
 ## 目录
 
@@ -458,4 +458,4 @@ cat /tmp/xl_dns.json
 - `examples/doh.json`：XrayLite 方案 6（纯 DoH，不过滤 AAAA）。
 - `examples/k3xray-split.json`：k3xray 独立部署（监听 LAN 端口、ipset 写入、WAN DNS 列表占位）。
 
-版本对应：`xl_dns 0.1.0` ↔ XrayLite 0.0.3（`Cargo.toml` 的 `version`，`xl_dns -V` 可查）。发布包内 `xl_dns` 为 UPX 3.94 `--lzma -9` 压缩（1,386,780 → 576,084 字节），构建时可用 `./build-arm.sh --upx` 复现。
+版本对应：`xl_dns 0.1.0` ↔ XrayLite 0.0.3 起（0.0.4 未改功能版本；`Cargo.toml` 的 `version`，`xl_dns -V` 可查）。发布包内 `xl_dns` 为 UPX 3.94 `--lzma -9` 压缩（1,386,780 → 576,076 字节），构建时可用 `./build-arm.sh --upx` 复现。

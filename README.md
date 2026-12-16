@@ -1,4 +1,4 @@
-# XrayLite 0.0.3 — 轻量 Xray 插件 for koolshare Merlin 380 ARM
+# XrayLite 0.0.4 — 轻量 Xray 插件 for koolshare Merlin 380 ARM
 
 基于 fancyss_arm380 精简重构：**仅保留 Xray 内核**，移除 SS / SSR / KoolGame / NaiveProxy / Hysteria2 / AnyTLS / haproxy 负载均衡等全部非 Xray 组件。
 
@@ -26,7 +26,7 @@ SS/SSR 原生内核及其插件、Shadowsocks 2022 节点入口、KoolGame 专�
 | `bin/xlctl` | 283.1 KB | 662.7 KB | 控制面工具（节点/订阅解析、配置渲染、测速编排、规则规划、健康看门狗，Rust） |
 | `bin/xlbox` | 34.9 KB | 65.4 KB | 自编译多合一工具，见下 |
 
-`xray` / `xlbox` / `xl_dns` / `xlctl` 经 **UPX 3.94 `--lzma -9`** 压缩（`xl_dns`：1,386,780 → 576,084 字节，41.5%；`xlctl`：678,636 → 289,848 字节，42.7%）。原 `jq` 已移除，自定义 JSON 节点识别由 `xlctl json-server` 完成。不能改用 UPX 4/5：新版的 stub 需要 `memfd_create()` 或
+`xray` / `xlbox` / `xl_dns` / `xlctl` 经 **UPX 3.94 `--lzma -9`** 压缩（`xl_dns`：1,386,780 → 576,076 字节，41.5%；`xlctl`：678,636 → 289,848 字节，42.7%）。原 `jq` 已移除，自定义 JSON 节点识别由 `xlctl json-server` 完成。不能改用 UPX 4/5：新版的 stub 需要 `memfd_create()` 或
 `/dev/shm`+`O_TMPFILE`，2.6.36 内核都没有，压出来的程序会直接报
 `UPX-5.0 wants memfd_create(), or needs /dev/shm`。3.94 的 LZMA 在本机实测可正常运行。
 
@@ -80,6 +80,14 @@ upx-3.94 --lzma -9 -o bin/xlbox xlbox
 支持机型：RT-AC56U / AC68U / AC66U-B1 / AC1900P / AC87U / AC88U / AC3100 / AC3200 / AC5300；Netgear R6300V2 / R6400 / R6900 / R7000 / R8000 / R8500；Linksys EA6200~EA6900；华为 WS880。
 
 ## 更新记录
+
+### 0.0.4
+- 新增 `xlctl`（Rust，静态单文件）：节点/订阅链接解析、Xray/Trojan/Trojan-Go 配置渲染、节点测速编排、NAT 与 dnsmasq 规则规划、国内外连通性检测与进程看门狗；移除 `jq` 依赖（`json-server` 替代自定义 JSON 节点识别）。
+- 修复聚合页读取节点字段前缀错误导致节点列表为空的问题。
+- 修复删除订阅节点、清理失效节点或整理节点序号时未迁移/清理 `XHTTP` 字段（`v2ray_xhttp_mode` / `v2ray_xhttp_extra`）与残留 `use_kcp` 字段的问题。
+- 清理已被 `xlctl` 取代的未使用 shell 函数、死代码与冗余参数，不改变既有配置格式与功能。
+- 内核保持 v26.6.1：期间测试官方 v26.11.9 完整自编译内核，功能正常但 R6300v2 实测最大吞吐约 25 Mbps（旧版约 40 Mbps）且内存占用更高，已回退，不纳入本版。
+- 已在 R6300v2 实机通过离线安装升级与回归验证（DNS、代理、聚合、测速、状态/看门狗）。
 
 ### 0.0.3
 - 新增 `xl_dns`（Rust）：合并原 `chinadns-ng` + `https_dns_proxy`，一个进程支持「分流+DoH」(10) 与「纯 DoH」(6)；移除两个旧二进制与 7913/1055 双进程链路。

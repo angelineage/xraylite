@@ -1,6 +1,6 @@
 use crate::config::UpstreamConfig;
 use crate::dns::{self, QueryInfo};
-use crate::doh::{build_tls_config, next_id, DohClient};
+use crate::doh::{next_id, DohClient};
 use std::net::{IpAddr, Ipv6Addr, SocketAddr};
 use std::str::FromStr;
 use std::sync::Arc;
@@ -208,8 +208,4 @@ pub async fn query_group(
         }
     }
     Err(last_err)
-}
-
-pub fn make_tls_config() -> Arc<rustls::ClientConfig> {
-    build_tls_config()
 }
