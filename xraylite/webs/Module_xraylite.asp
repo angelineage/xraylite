@@ -1167,6 +1167,7 @@ function Add_profile() { //点击节点页面内添加节点动作
 	E("xraylite_node_table_v2ray_headtype_tcp").value = "none";
 	E("v2rayTitle").style.display = "";
 	E("trojanTitle").style.display = "";
+	E("lbTitle").style.display = "";
 	E("add_node").style.display = "";
 	E("edit_node").style.display = "none";
 	E("continue_add").style.display = "";
@@ -1848,6 +1849,7 @@ for (var i = 0; i < params1_input.length; i++) {
 
     E("v2rayTitle").style.display = "none";
     E("trojanTitle").style.display = "none";
+    E("lbTitle").style.display = "none";
 
 	if (c["trojan_binary"]) { // Trojan / Trojan-Go 节点
 		$("#vpnc_settings").fadeIn(200);
