@@ -641,7 +641,7 @@ function openssHint(itemNum) {
 		return showPluginHelp(statusmenu, width, _caption);
 	} else if (itemNum == 211) {
 		width = "550px";
-		statusmenu = "<b>leastPing：</b>按探测结果选择延迟最低的节点。<br><b>roundRobin：</b>依次轮换节点。<br><b>random：</b>随机选择节点。";
+		statusmenu = "<b>leastPing：</b>按健康探测结果选择延迟最低且可用的成员节点。<br></br>当前内核仅支持此策略；轮询（roundRobin）与随机（random）在 v26.6.1 内核下无法避开失效节点，已移除。";
 		_caption = "负载均衡策略";
 		return showPluginHelp(statusmenu, width, _caption);
 	}

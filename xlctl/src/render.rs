@@ -628,13 +628,14 @@ fn render_xray(s: &Store, scope: Scope, profile: &Profile) -> Result<Value, Stri
 fn render_lb(s: &Store, profile: &Profile) -> Result<Value, String> {
     let strategy = {
         let v = get(s, Scope::Runtime, "lb_strategy");
-        if v.is_empty() { "leastPing".to_string() } else { v }
+        match v.as_str() {
+            "" | "leastPing" => "leastPing".to_string(),
+            // v26.6.1 merlin_client build: roundRobin/random ignore observatory health and may
+            // pick dead members. Normalize legacy values to leastPing so old configs still start.
+            "roundRobin" | "random" => "leastPing".to_string(),
+            other => return Err(format!("unsupported lb strategy: {} (only leastPing is supported)", other)),
+        }
     };
-    // v26.6.1 merlin_client build disables leastLoad at config load time.
-    match strategy.as_str() {
-        "leastPing" | "roundRobin" | "random" => {}
-        other => return Err(format!("unsupported lb strategy: {}", other)),
-    }
 
     let members_raw = get(s, Scope::Runtime, "lb_members");
     let members: Vec<String> = members_raw
@@ -1097,7 +1098,7 @@ mod tests {
     fn lb_node_renders_balancer_and_observatory() {
         let mut pairs = lb_member_pairs();
         pairs.push(("xraylite_basic_kind", "lb"));
-        pairs.push(("xraylite_basic_lb_strategy", "roundRobin"));
+        pairs.push(("xraylite_basic_lb_strategy", "leastPing"));
         pairs.push(("xraylite_basic_lb_members", "1,2"));
         let s = store(&pairs);
         let cfg = render_runtime(&s).unwrap();
@@ -1109,22 +1110,29 @@ mod tests {
         let bal = &cfg["routing"]["balancers"][0];
         assert_eq!(bal["tag"], "balancer-main");
         assert_eq!(bal["selector"], json!(["lb-0", "lb-1"]));
-        assert_eq!(bal["strategy"]["type"], "roundRobin");
+        assert_eq!(bal["strategy"]["type"], "leastPing");
         assert_eq!(cfg["routing"]["rules"][0]["balancerTag"], "balancer-main");
         assert_eq!(cfg["observatory"]["subjectSelector"], json!(["lb-0", "lb-1"]));
         assert_eq!(cfg["observatory"]["probeInterval"], "15s");
     }
 
     #[test]
-    fn lb_node_all_supported_strategies() {
-        for strategy in ["leastPing", "roundRobin", "random"] {
+    fn lb_node_only_supports_least_ping() {
+        // empty defaults to leastPing
+        let mut pairs = lb_member_pairs();
+        pairs.push(("xraylite_basic_kind", "lb"));
+        pairs.push(("xraylite_basic_lb_members", "1,2"));
+        let cfg = render_runtime(&store(&pairs)).unwrap();
+        assert_eq!(cfg["routing"]["balancers"][0]["strategy"]["type"], "leastPing");
+
+        // legacy roundRobin/random are normalized to leastPing (v26.6.1 cannot evade dead members)
+        for legacy in ["roundRobin", "random"] {
             let mut pairs = lb_member_pairs();
             pairs.push(("xraylite_basic_kind", "lb"));
-            pairs.push(("xraylite_basic_lb_strategy", strategy));
+            pairs.push(("xraylite_basic_lb_strategy", legacy));
             pairs.push(("xraylite_basic_lb_members", "1,2"));
-            let s = store(&pairs);
-            let cfg = render_runtime(&s).unwrap();
-            assert_eq!(cfg["routing"]["balancers"][0]["strategy"]["type"], strategy);
+            let cfg = render_runtime(&store(&pairs)).unwrap();
+            assert_eq!(cfg["routing"]["balancers"][0]["strategy"]["type"], "leastPing");
         }
     }
 

@@ -7,7 +7,7 @@
 * **内核**：Xray（唯一内核，v26.6.1）
 * **协议**：VLESS、VMess、Trojan、Trojan-Go（均由 Xray 处理）
 * **传输**：TCP / WebSocket / HTTP/2 / gRPC / **XHTTP**（含 mode、extra）、XTLS Vision、Reality
-* **功能**：负载均衡节点（leastPing / roundRobin / random，2-8 个 VLESS/Trojan 成员；按新连接分配，重启后约 15s 完成健康探测）、多链接订阅、VLESS/VMess/Trojan 订阅导入
+* **功能**：负载均衡节点（leastPing，2-8 个 VLESS/Trojan 成员；按健康探测选择最低延迟可用节点，重启后约 15s 完成首轮探测）、多链接订阅、VLESS/VMess/Trojan 订阅导入
 * **DNS**：`xl_dns`（Rust 单二进制，分流 + DoH，默认）或纯 DoH；保留 dnsmasq 域名分流与逐域名例外。
 * **分流**：gfwlist / chnroute / 大陆白名单 / 全局 / 回国模式、访问控制、DNS 劫持
 
@@ -82,10 +82,11 @@ upx-3.94 --lzma -9 -o bin/xlbox xlbox
 ## 更新记录
 
 ### 0.0.5
-- 参考 k3xray 的负载均衡节点设计：入口合并到「添加节点」面板的「添加负载均衡」标签页，选择 2-8 个 VLESS/Trojan 成员、名称与策略即可生成 `kind=lb` 节点；节点列表的编辑按钮以弹窗编辑负载均衡节点（名称 / 策略 / 成员）；「账号设置」页选中负载均衡节点时隐藏服务器/端口/密码字段，改为直接编辑调度策略与成员节点，保存&应用会同步写回节点配置。支持最低延迟 / 轮询 / 随机三种策略（v26.6.1 的 merlin_client 内核禁用了 leastLoad）。
+- 参考 k3xray 的负载均衡节点设计：入口合并到「添加节点」面板的「添加负载均衡」标签页，选择 2-8 个 VLESS/Trojan 成员、名称与策略即可生成 `kind=lb` 节点；节点列表的编辑按钮以弹窗编辑负载均衡节点（名称 / 策略 / 成员）；「账号设置」页选中负载均衡节点时隐藏服务器/端口/密码字段，改为直接编辑调度策略与成员节点，保存&应用会同步写回节点配置。仅支持最低延迟（leastPing）策略：v26.6.1 的 merlin_client 内核下轮询/随机无法避开失效节点，已移除；leastLoad 被内核禁用，也不提供。
 - 修复负载均衡节点名称被 Base64 编码、编辑已启用负载均衡节点时策略/成员未同步到运行配置的问题；成员被引用时禁止删除（订阅自动清理与节点重排也会保护成员引用）；`webtest` 与延迟测试下拉框跳过负载均衡节点。
 - 移除旧的「Xray 本地聚合」页面、菜单入口与相关 UI；旧 xagg JSON 配置仍可渲染兼容。
-- 升级 `xlctl` 渲染器支持 `kind=lb` 节点生成原生 balancer + observatory 配置（探测间隔 15s），支持成员启用 fragment（每成员独立 `lb-frag-N` 出站），拒绝重复成员与内核不支持的 leastLoad；`webtest` 明确拒绝单测负载均衡节点。
+- 升级 `xlctl` 渲染器支持 `kind=lb` 节点生成原生 balancer + observatory 配置（探测间隔 15s），支持成员启用 fragment（每成员独立 `lb-frag-N` 出站），拒绝重复成员；旧配置中的 roundRobin/random 归一化为 leastPing，leastLoad 等其它值报错；`webtest` 明确拒绝单测负载均衡节点。
+- 内核维持 v26.6.1：复测官方 v26.11.9（去掉 `-gcflags=all=-l=4`）隔离吞吐仍约 20 Mbps（v26.6.1 约 32 Mbps），确认性能差距非编译内联参数所致，不升级。
 
 ### 0.0.4
 - 新增 `xlctl`（Rust，静态单文件）：节点/订阅链接解析、Xray/Trojan/Trojan-Go 配置渲染、节点测速编排、NAT 与 dnsmasq 规则规划、国内外连通性检测与进程看门狗；移除 `jq` 依赖（`json-server` 替代自定义 JSON 节点识别）。

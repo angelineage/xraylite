@@ -1602,7 +1602,7 @@ function apply_this_xl_node(s) { //应用此节点
 	setTimeout("save();", 500);
 }
 
-var LB_STRATEGIES = ["leastPing", "roundRobin", "random"];
+var LB_STRATEGIES = ["leastPing"];
 var lb_form_initialized = false;
 
 function lbCandidateNodes() {
@@ -3176,9 +3176,7 @@ function set_cron(action) {
 																	<th width="35%">调度策略</th>
 																	<td>
 																		<select id="xl_lb_strategy" name="xl_lb_strategy" style="width:180px;" class="input_option">
-																			<option value="leastPing">最低延迟（推荐）</option>
-																			<option value="roundRobin">轮询</option>
-																			<option value="random">随机</option>
+																			<option value="leastPing">最低延迟（leastPing）</option>
 																		</select>
 																		<a class="hintstyle" href="javascript:void(0);" onclick="openssHint(211)"><u>说明</u></a>
 																	</td>
@@ -3481,7 +3479,7 @@ function set_cron(action) {
 											<h3 style="margin:0 0 10px;">编辑负载均衡节点</h3>
 											<input type="hidden" id="xl_lb_dlg_id"/>
 											<div style="margin:6px 0;">名称前缀：负载均衡-<input id="xl_lb_dlg_name" type="text" maxlength="91" style="width:220px;"/></div>
-											<div style="margin:6px 0;">调度策略：<select id="xl_lb_dlg_strategy" class="input_option"><option value="leastPing">leastPing（最低延迟，推荐）</option><option value="roundRobin">roundRobin（轮询）</option><option value="random">random（随机）</option></select>&nbsp;<a class="hintstyle" href="javascript:void(0);" onclick="openssHint(211)"><u>说明</u></a></div>
+											<div style="margin:6px 0;">调度策略：<select id="xl_lb_dlg_strategy" class="input_option"><option value="leastPing">leastPing（最低延迟）</option></select>&nbsp;<a class="hintstyle" href="javascript:void(0);" onclick="openssHint(211)"><u>说明</u></a></div>
 											<div style="margin:6px 0;">成员节点（2-8 个）：<div id="xl_lb_dlg_members" style="margin-top:4px;max-height:220px;overflow:auto;"></div></div>
 											<div style="margin-top:12px;"><input type="button" class="button_gen" value="保存" onclick="saveLbDialog();"/>&nbsp;<input type="button" class="button_gen" value="关闭" onclick="$('#xl_lb_dialog').hide();"/></div>
 											<p style="color:#FFCC00;margin:8px 0 0;">按新连接分配成员，单条连接不会叠加带宽；成员出口地区不同时请勿混用敏感站点。</p>
@@ -3500,9 +3498,7 @@ function set_cron(action) {
 													<th width="35%"><a class="hintstyle" href="javascript:void(0);" onclick="openssHint(211)">调度策略</a></th>
 													<td>
 														<select id="xraylite_basic_lb_strategy" name="xraylite_basic_lb_strategy" style="width:200px;margin:0px 0px 0px 2px;" class="input_option">
-															<option value="leastPing">leastPing（最低延迟，推荐）</option>
-															<option value="roundRobin">roundRobin（轮询）</option>
-															<option value="random">random（随机）</option>
+															<option value="leastPing">leastPing（最低延迟）</option>
 														</select>
 													</td>
 												</tr>

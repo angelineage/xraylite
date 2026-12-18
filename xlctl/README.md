@@ -230,6 +230,6 @@ xlctl watchdog [--once|--daemon] [--interval 60] [--cooldown 300] [--quiet] [--n
 - 运行时 `xraylite_basic_kind=lb` 时，`render --kind xray|lb|auto` 统一走 `render_lb`；从 `xraylite_basic_lb_members` 读取成员节点编号（2-8 个），从 `xraylite_conf_*_<id>` 读取每个成员的协议/传输/凭据。
 - 成员仅支持 VLESS 与 Trojan（非 Trojan-Go、非自定义 JSON），2-8 个且不能重复；每个成员生成一个 `lb-N` 出站，统一挂到 `balancer-main` 与 `observatory`（不把成员放进 selector 的辅助出站计入）。
 - 成员启用 fragment 时保留其 fragment 辅助出站，并重命名为唯一的 `lb-frag-N`，同时将该成员 `streamSettings.sockopt.dialerProxy` 指向它。
-- 策略：`leastPing`（默认）、`roundRobin`、`random`，由 `xraylite_basic_lb_strategy` 指定；`leastLoad` 在 v26.6.1 `merlin_client` 内核中被禁用，渲染器与 UI 均不提供。
-- UI 入口：节点页「添加节点」面板的「添加负载均衡」标签页；列表编辑按钮对 `kind=lb` 打开同一编辑面板。旧 xagg 页面已移除，但 `render_custom` 仍兼容旧的 `xagg_*` 自定义 JSON 配置。
+- 策略：仅支持 `leastPing`（默认），由 `xraylite_basic_lb_strategy` 指定；旧配置中的 `roundRobin` / `random` 会归一化为 `leastPing`，其他值（含内核禁用的 `leastLoad`）报错。轮询/随机在 v26.6.1 `merlin_client` 内核下无法避开失效节点，UI 与渲染器均不再提供。
+- UI 入口：节点页「添加节点」面板的「添加负载均衡」标签页；列表编辑按钮打开负载均衡节点编辑弹窗；「账号设置」页选中负载均衡节点时可直接编辑策略与成员。旧 xagg 页面已移除，但 `render_custom` 仍兼容旧的 `xagg_*` 自定义 JSON 配置。
 - `webtest` 批量模式自动跳过 `kind=lb` 节点；对负载均衡节点单独测速会返回明确错误，延迟测试下拉框也不再列出负载均衡节点。
