@@ -7,7 +7,7 @@
 * **内核**：Xray（唯一内核，v26.6.1）
 * **协议**：VLESS、VMess、Trojan、Trojan-Go（均由 Xray 处理）
 * **传输**：TCP / WebSocket / HTTP/2 / gRPC / **XHTTP**（含 mode、extra）、XTLS Vision、Reality
-* **功能**：负载均衡节点（leastPing / leastLoad / roundRobin / random，2-8 个 VLESS/Trojan 成员；按新连接分配，重启后约 15s 完成健康探测）、多链接订阅、VLESS/VMess/Trojan 订阅导入
+* **功能**：负载均衡节点（leastPing / roundRobin / random，2-8 个 VLESS/Trojan 成员；按新连接分配，重启后约 15s 完成健康探测）、多链接订阅、VLESS/VMess/Trojan 订阅导入
 * **DNS**：`xl_dns`（Rust 单二进制，分流 + DoH，默认）或纯 DoH；保留 dnsmasq 域名分流与逐域名例外。
 * **分流**：gfwlist / chnroute / 大陆白名单 / 全局 / 回国模式、访问控制、DNS 劫持
 
@@ -23,10 +23,10 @@ SS/SSR 原生内核及其插件、Shadowsocks 2022 节点入口、KoolGame 专�
 |---|---|---|---|
 | `bin/xray` | 4,541.8 KB | 19.7 MB | 代理内核 |
 | `bin/xl_dns` | 562.6 KB | 1.4 MB | 自研 DNS 分流 + 内置 DoH（替代 ChinaDNS-NG 与 https_dns_proxy） |
-| `bin/xlctl` | 283.1 KB | 662.7 KB | 控制面工具（节点/订阅解析、配置渲染、测速编排、规则规划、健康看门狗，Rust） |
+| `bin/xlctl` | 287.0 KB | 673.1 KB | 控制面工具（节点/订阅解析、配置渲染、测速编排、规则规划、健康看门狗，Rust） |
 | `bin/xlbox` | 34.9 KB | 65.4 KB | 自编译多合一工具，见下 |
 
-`xray` / `xlbox` / `xl_dns` / `xlctl` 经 **UPX 3.94 `--lzma -9`** 压缩（`xl_dns`：1,386,780 → 576,076 字节，41.5%；`xlctl`：678,636 → 289,848 字节，42.7%）。原 `jq` 已移除，自定义 JSON 节点识别由 `xlctl json-server` 完成。不能改用 UPX 4/5：新版的 stub 需要 `memfd_create()` 或
+`xray` / `xlbox` / `xl_dns` / `xlctl` 经 **UPX 3.94 `--lzma -9`** 压缩（`xl_dns`：1,386,780 → 576,076 字节，41.5%；`xlctl`：689,172 → 293,852 字节，42.6%）。原 `jq` 已移除，自定义 JSON 节点识别由 `xlctl json-server` 完成。不能改用 UPX 4/5：新版的 stub 需要 `memfd_create()` 或
 `/dev/shm`+`O_TMPFILE`，2.6.36 内核都没有，压出来的程序会直接报
 `UPX-5.0 wants memfd_create(), or needs /dev/shm`。3.94 的 LZMA 在本机实测可正常运行。
 
@@ -41,7 +41,7 @@ SS/SSR 原生内核及其插件、Shadowsocks 2022 节点入口、KoolGame 专�
 
 ## xlctl（控制面工具）
 
-源码位于 `xlctl/`（Rust，单文件静态二进制，UPX 后约 281 KB，仅依赖 `serde_json` + `base64`）。把原先分散在 shell 中的高复杂度数据处理与进程编排收敛为可单测的 CLI：
+源码位于 `xlctl/`（Rust，单文件静态二进制，UPX 后约 287 KB，仅依赖 `serde_json` + `base64`）。把原先分散在 shell 中的高复杂度数据处理与进程编排收敛为可单测的 CLI：
 
 - `parse-link` / `json-server` / `render`：订阅节点（VMess/VLESS/Trojan）解析、自定义 JSON 节点协议/服务器读取、运行态 Xray/Trojan/Trojan-Go 配置渲染（含自定义 JSON/xagg、fragment、mux、xhttp/reality）；输出与旧脚本完全一致。
 - `webtest`：并发节点测速编排（独立临时端口/配置/日志、RAII 进程清理、4 次 curl 探测与 S/A/B/C/D 评分、dbus 结果写入），替代约 800 行 shell。
@@ -82,9 +82,10 @@ upx-3.94 --lzma -9 -o bin/xlbox xlbox
 ## 更新记录
 
 ### 0.0.5
-- 参考 k3xray 的负载均衡节点设计：节点列表勾选 2-8 个 VLESS/Trojan 节点，点「负载均衡」生成一条节点化配置，支持最低延迟 / 最低负载 / 轮询 / 随机四种策略；选用、编辑、删除方式与普通节点一致，成员被引用时禁止删除。
-- 移除旧的「Xray 本地聚合」页与手动复制 JSON 流程；旧 xagg JSON 配置仍可渲染兼容。
-- 升级 `xlctl` 渲染器支持 `kind=lb` 节点生成原生 balancer + observatory 配置（探测间隔 15s），`webtest` 自动跳过负载均衡节点。
+- 参考 k3xray 的负载均衡节点设计：入口合并到「添加节点」面板的「添加负载均衡」标签页，选择 2-8 个 VLESS/Trojan 成员、名称与策略即可生成 `kind=lb` 节点；节点列表的编辑按钮直接打开负载均衡节点编辑面板，支持最低延迟 / 轮询 / 随机三种策略（v26.6.1 的 merlin_client 内核禁用了 leastLoad）。
+- 修复负载均衡节点名称被 Base64 编码、编辑已启用负载均衡节点时策略/成员未同步到运行配置的问题；成员被引用时禁止删除（订阅自动清理与节点重排也会保护成员引用）；`webtest` 与延迟测试下拉框跳过负载均衡节点。
+- 移除旧的「Xray 本地聚合」页面、菜单入口与相关 UI；旧 xagg JSON 配置仍可渲染兼容。
+- 升级 `xlctl` 渲染器支持 `kind=lb` 节点生成原生 balancer + observatory 配置（探测间隔 15s），支持成员启用 fragment（每成员独立 `lb-frag-N` 出站），拒绝重复成员与内核不支持的 leastLoad；`webtest` 明确拒绝单测负载均衡节点。
 
 ### 0.0.4
 - 新增 `xlctl`（Rust，静态单文件）：节点/订阅链接解析、Xray/Trojan/Trojan-Go 配置渲染、节点测速编排、NAT 与 dnsmasq 规则规划、国内外连通性检测与进程看门狗；移除 `jq` 依赖（`json-server` 替代自定义 JSON 节点识别）。

@@ -3,7 +3,7 @@
 XrayLite 控制面 Rust 工具（单文件静态二进制，无 C 依赖，仅 `serde_json` + `base64`）。
 把原先分散在 3 个 shell 脚本里、最易出错的 JSON/URL/base64、进程编排和规则拼接逻辑收敛到一个可单测的 CLI。
 
-当前版本：`xlctl 0.1.0`；发布二进制 `xraylite/bin/xlctl` 为 UPX 3.94 `--lzma -9` 压缩版（678,636 → 289,848 字节，42.7%）。
+当前版本：`xlctl 0.1.0`；发布二进制 `xraylite/bin/xlctl` 为 UPX 3.94 `--lzma -9` 压缩版（689,172 → 293,852 字节，42.6%）。
 
 ## 能力总览（P0–P3）
 
@@ -32,7 +32,7 @@ cargo test                       # 25 个单元测试（host）
 
 - 目标必须是 `armv7-unknown-linux-musleabi`（ARMv7 软浮点 musl 静态），与 `xl_dns` 相同，禁止 `eabihf`。
 - 共享工具链见 `D:/Documents/Buddy/toolchains/README.md`；`build-arm.sh` 自动使用其中 Zig/UPX 包装器。
-- 本工具没有 C 依赖，交叉编译不需要 `ring`/`cc`；体积约 658 KB（未压缩）、281 KB（UPX）。
+- 本工具没有 C 依赖，交叉编译不需要 `ring`/`cc`；体积约 673 KB（未压缩）、287 KB（UPX）。
 - 已在本机 Windows host 跑通全部单测；构建产物在 R6300v2 实机验证（见文末）。
 
 ## 子命令参考
@@ -228,7 +228,8 @@ xlctl watchdog [--once|--daemon] [--interval 60] [--cooldown 300] [--quiet] [--n
 ## 负载均衡节点（0.0.5 新增）
 
 - 运行时 `xraylite_basic_kind=lb` 时，`render --kind xray|lb|auto` 统一走 `render_lb`；从 `xraylite_basic_lb_members` 读取成员节点编号（2-8 个），从 `xraylite_conf_*_<id>` 读取每个成员的协议/传输/凭据。
-- 成员仅支持 VLESS 与 Trojan（非 Trojan-Go、非自定义 JSON）；每个成员生成一个 `lb-N` 出站，统一挂到 `balancer-main` 与 `observatory`。
-- 策略：`leastPing`（默认）、`leastLoad`、`roundRobin`、`random`，由 `xraylite_basic_lb_strategy` 指定。
-- 旧的 `xagg_*` 自定义 JSON 聚合仍由 `render_custom` 兼容处理。
-- `webtest` 自动跳过 `kind=lb` 节点（负载均衡节点没有单一出站可测）。
+- 成员仅支持 VLESS 与 Trojan（非 Trojan-Go、非自定义 JSON），2-8 个且不能重复；每个成员生成一个 `lb-N` 出站，统一挂到 `balancer-main` 与 `observatory`（不把成员放进 selector 的辅助出站计入）。
+- 成员启用 fragment 时保留其 fragment 辅助出站，并重命名为唯一的 `lb-frag-N`，同时将该成员 `streamSettings.sockopt.dialerProxy` 指向它。
+- 策略：`leastPing`（默认）、`roundRobin`、`random`，由 `xraylite_basic_lb_strategy` 指定；`leastLoad` 在 v26.6.1 `merlin_client` 内核中被禁用，渲染器与 UI 均不提供。
+- UI 入口：节点页「添加节点」面板的「添加负载均衡」标签页；列表编辑按钮对 `kind=lb` 打开同一编辑面板。旧 xagg 页面已移除，但 `render_custom` 仍兼容旧的 `xagg_*` 自定义 JSON 配置。
+- `webtest` 批量模式自动跳过 `kind=lb` 节点；对负载均衡节点单独测速会返回明确错误，延迟测试下拉框也不再列出负载均衡节点。

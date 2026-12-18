@@ -642,7 +642,7 @@ function openssHint(itemNum) {
 	} else if (itemNum == 211) {
 		width = "550px";
 		statusmenu = "<b>leastPing：</b>按探测结果选择延迟最低的节点。<br><b>roundRobin：</b>依次轮换节点。<br><b>random：</b>随机选择节点。";
-		_caption = "Xray 聚合策略";
+		_caption = "负载均衡策略";
 		return showPluginHelp(statusmenu, width, _caption);
 	}
 	return showPluginHelp(statusmenu, width, _caption);

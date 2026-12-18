@@ -165,7 +165,7 @@ function pop_help() {
 			moveType: 1,
 			content: '<div style="padding: 50px; line-height: 22px; background-color: #393D49; color: #fff; font-weight: 300;">\
 				<b>梅林固件 - XrayLite插件 - ' + db_xraylite["xraylite_basic_version_local"] + '</b><br><br>\
-				<color style="color: red;">本版本仅使用 Xray 内核，支持 VLESS / VMess / Trojan / Trojan-Go，含 XHTTP、Reality、本地聚合与 DNS 分流。</color><br><br>\
+				<color style="color: red;">本版本仅使用 Xray 内核，支持 VLESS / VMess / Trojan / Trojan-Go，含 XHTTP、Reality、负载均衡节点与 DNS 分流。</color><br><br>\
 				<a target="_blank" href="https://github.com/angelineage/xraylite"><u>本插件</u></a>是基于 <a target="_blank" href="https://github.com/XTLS/Xray-core"><u>Xray 内核</u></a> 的轻量 Xray 客户端，支持 VLESS / VMess / Trojan / Trojan-Go。<br>				本插件仅支持Merlin AM380 2.6.36.4内核的固件，请不要用于其它固件安装。<br>\
 				● 服务器一键搭建脚本：<a style="color:#e7bd16" target="_blank" href="https://github.com/angelineage/xraylite"><u> 搭建和优化详细教程</u></a><br>\
 				● 插件安装包下载地址：下载最新版的<a style="color:#e7bd16" target="_blank" href="https://github.com/angelineage/xraylite/releases"><u> xraylite.tar.gz </u></a>安装包, 保存下来的文件名不要有空格<br><br>\
@@ -358,6 +358,8 @@ function save() {
 			}
 		}
 	}
+	// 负载均衡节点只保存 basic_* 字段，不写入普通节点字段
+	if (db_xraylite["xraylite_conf_kind_" + node_sel] != "lb" && E("xraylite_basic_kind").value != "lb") {
 	// node data: write node data under using from the main pannel incase of data change
 	var params = ["server", "port", "v2ray_uuid", "v2ray_alterid", "v2ray_protocol", "v2ray_security", "v2ray_network", "v2ray_headtype_tcp", "v2ray_headtype_kcp", "v2ray_network_host","v2ray_network_path", "v2ray_network_tlshost", "v2ray_network_flow", "v2ray_network_security", "v2ray_mux_concurrency","trojan_sni", "trojan_binary", "trojan_network", "fingerprint","xray_publicKey", "xray_shortId"];
 	for (var i = 0; i < params.length; i++) {
@@ -402,6 +404,7 @@ function save() {
 	for (var i = 0; i < clear_fields.length; i++) {
 		dbus["xraylite_basic_" + clear_fields[i]] = "";
 		dbus["xraylite_conf_" + clear_fields[i] + "_" + node_sel] = "";
+	}
 	}
 
 	if (E("xraylite_basic_enable").checked) {
@@ -822,7 +825,11 @@ function xl_conf_node2obj(node_sel) {
 //	}
 	
 	var trojan_binary = db_xraylite[p + "_" + "trojan_binary" + "_" + node_sel]
-	obj["xraylite_basic_" + "trojan_binary"] = (trojan_binary == "Trojan-Go") ? "Trojan-Go" : "Trojan"
+	if (db_xraylite[p + "_kind_" + node_sel] == "lb") {
+		obj["xraylite_basic_trojan_binary"] = "";
+	} else {
+		obj["xraylite_basic_trojan_binary"] = (trojan_binary == "Trojan-Go") ? "Trojan-Go" : "Trojan";
+	}
 	
 	obj["xraylite_conf_node"] = node_sel;
 	//console.log("test", obj);
@@ -1030,8 +1037,8 @@ function loadBasicOptions(confs) {
 	}));
 	for (var field in confs) {
 		var c = confs[field];
-		// 节点前缀：Trojan 系按 trojan_binary，其它按 v2ray_protocol（vless/vmess）
-		var proto_tag = c["trojan_binary"] ? c["trojan_binary"] : (String(c["v2ray_protocol"]).toUpperCase() || "Xray");
+		// 节点前缀：负载均衡单独标记；Trojan 系按 trojan_binary，其它按 v2ray_protocol（vless/vmess）
+		var proto_tag = (c["kind"] == "lb") ? "负载均衡" : (c["trojan_binary"] ? c["trojan_binary"] : (String(c["v2ray_protocol"]).toUpperCase() || "Xray"));
 		if (c.group) {
 			option.append($("<option>", {
 				value: field,
@@ -1044,10 +1051,12 @@ function loadBasicOptions(confs) {
 			}));
 		}
 
-		option2.append($("<option>", {
-			value: field,
-			text: c.name
-		}));
+		if (c["kind"] != "lb") {
+			option2.append($("<option>", {
+				value: field,
+				text: c.name
+			}));
+		}
 	}
 	if (node_global_max > 0) {
 		var node_sel = "1";
@@ -1112,15 +1121,28 @@ function Add_profile() { //点击节点页面内添加节点动作
 	$("#vpnc_settings").fadeIn(200);
 	$("#use_uuid_off").text("用户id（id）");
 	$("#v2rayTitle").html("添加V2Ray配置");
+	$("#xraylite_node_table_v2ray_use_json").prop("checked",false);
 	$("#xraylite_node_table_v2ray_mux_enable").prop("checked",false);
 	$("#xraylite_node_table_allowinsecure").prop("checked",false);
 	$("#xraylite_node_table_fragment").prop("checked",false);
 	$("#continue_add_box").prop("checked",false);
 	E("xraylite_node_table_v2ray_mux_concurrency").value = "";
+	$("#trojanTitle").html("添加Trojan配置");
+	lb_editing_id = "";
+	lb_form_initialized = false;
+	if (E("lbTitle")) {
+		E("lbTitle").className = "vpnClientTitle_td_unclick";
+		E("lbTitle").innerHTML = "添加负载均衡";
+	}
+	if (E("xl_lb_form")) E("xl_lb_form").style.display = "none";
+	if (E("xl_node_form_table")) E("xl_node_form_table").style.display = "";
+	if (E("lb_save_btn")) E("lb_save_btn").style.display = "none";
 }
 
 function cancel_add_rule() { //点击添加节点面板上的返回
 	E("vpnc_settings").style.display = "none";
+	lb_editing_id = "";
+	lb_form_initialized = false;
 }
 
 var save_flag = ""; //type of Saving profile
@@ -1132,12 +1154,36 @@ var NODE_DLG_ROWS = ["v2ray_use_json_tr", "xl_name_support_tr", "xl_server_suppo
 	"allowinsecure_tr", "fragment_tr", "v2ray_mux_enable_tr", "v2ray_mux_concurrency_tr", "v2ray_json_tr"];
 
 function tabclickhandler(_type) {
-	// 添加节点面板只保留两种协议：V2Ray(VLESS/VMess) 与 Trojan
+	// 添加节点面板支持 V2Ray(VLESS/VMess)、Trojan 与负载均衡节点
 	var i;
 	E('v2rayTitle').className = "vpnClientTitle_td_unclick";
 	E('trojanTitle').className = "vpnClientTitle_td_unclick";
+	if (E('lbTitle')) {
+		E('lbTitle').className = "vpnClientTitle_td_unclick";
+		E('lbTitle').innerHTML = "添加负载均衡";
+	}
+	E('xl_lb_form').style.display = "none";
+	E('xl_node_form_table').style.display = "";
+	E('lb_save_btn').style.display = "none";
 	for (i = 0; i < NODE_DLG_ROWS.length; i++) {
 		E(NODE_DLG_ROWS[i]).style.display = "none";
+	}
+
+	if (_type == 5) {
+		// ===== 负载均衡节点 =====
+		save_flag = "lb";
+		E("vpnc_type").value = "lb";
+		E('lbTitle').className = "vpnClientTitle_td_click";
+		E('lbTitle').innerHTML = lb_editing_id ? "编辑负载均衡节点" : "添加负载均衡";
+		E('xl_node_form_table').style.display = "none";
+		E('xl_lb_form').style.display = "";
+		E("cancelBtn").style.display = "";
+		E("add_node").style.display = "none";
+		E("edit_node").style.display = "none";
+		E("continue_add").style.display = "none";
+		E("lb_save_btn").style.display = "";
+		E("lb_save_btn").value = lb_editing_id ? "修改" : "添加";
+		return save_flag;
 	}
 
 	if (_type == 4) {
@@ -1421,9 +1467,9 @@ function refresh_html() {
 		var c = confs[field];
 		html = html + '<tr style="height:40px">';
 		var is_lb = (c["kind"] == "lb");
-		html = html + '<td style="width:28px;text-align:center;"><input type="checkbox" class="xl_lb_pick" value="' + c["node"] + '" ' + (is_lb ? 'disabled' : '') + '></td>';
-		html = html + '<td style="width:150px;text-align:left;" id="xl_node_name_' + c["node"] + '">' + (is_lb ? '<font color="#FFCC00">[负载均衡] </font>' : '') + c["name"] + '</td>';
-		html = html + '<td style="width:120px;text-align:left;" id="xl_node_server_' + c["node"] + '"> ' + (is_lb ? 'lb-' + c["node"] + ' (' + ((c["lb_members"] || "").split(",").length) + '节点)' : c["server"]) + '</td>';
+		var lb_n = is_lb ? String(c["lb_members"] || "").split(",").filter(function(x){ return x; }).length : 0;
+		html = html + '<td style="width:150px;text-align:left;" id="xl_node_name_' + c["node"] + '">' + c["name"] + '</td>';
+		html = html + '<td style="width:120px;text-align:left;" id="xl_node_server_' + c["node"] + '"> ' + (is_lb ? 'lb-' + c["node"] + '（' + lb_n + ' 节点）' : c["server"]) + '</td>';
 		html = html + '<td id="xl_node_port_' + c["node"] + '" style="width:61px;">' + c["port"] + '</td>';
 		html = html + '<td id="xl_node_webtest_' + c["node"] + '" style="width:86px;text-align:center;">' + c["webtest"] + '</td>';
 		html = html + '<td style="width:33px;">'
@@ -1503,67 +1549,128 @@ function apply_this_xl_node(s) { //应用此节点
 	setTimeout("save();", 500);
 }
 
-var LB_STRATEGIES = ["leastPing", "leastLoad", "roundRobin", "random"];
+var LB_STRATEGIES = ["leastPing", "roundRobin", "random"];
+var lb_editing_id = "";
+var lb_form_initialized = false;
 
-function lbSelected() {
-	var out = [];
-	$("input.xl_lb_pick:checked").each(function(){ out.push($(this).val()); });
-	return out;
-}
-
-function openLbDialog(id) {
+function lbCandidateNodes() {
 	var all = getAllConfigs();
-	var normal = [], chosen0 = lbSelected();
+	var out = [];
 	for (var f in all) {
 		var c = all[f];
 		if (c.kind == "lb") continue;
-		var proto = (c.v2ray_protocol || "").toLowerCase();
-		var isTrojan = (db_xraylite["xraylite_conf_type_" + f] == "4" && String(db_xraylite["xraylite_conf_trojan_binary_" + f] || "Trojan").indexOf("Trojan-Go") < 0);
-		var isVless = (proto == "vless" && db_xraylite["xraylite_conf_v2ray_use_json_" + f] != "1");
-		if (isVless || isTrojan) normal.push({id: f, name: c.name});
+		var tb = String(c.trojan_binary || "");
+		var ty4 = (db_xraylite["xraylite_conf_type_" + f] == "4") || tb != "";
+		var isTrojan = ty4 && tb.indexOf("Trojan-Go") < 0;
+		var isVless = !ty4 && String(c.v2ray_protocol || "").toLowerCase() == "vless" && db_xraylite["xraylite_conf_v2ray_use_json_" + f] != "1";
+		if ((isTrojan || isVless) && db_xraylite["xraylite_conf_server_" + f] && db_xraylite["xraylite_conf_port_" + f]) {
+			out.push({id: f, name: c.name, proto: isTrojan ? "Trojan" : "VLESS"});
+		}
 	}
-	if (!id && chosen0.length < 2) { alert("请先勾选 2-8 个 VLESS/Trojan 节点！"); return; }
-	var editing = !!id;
-	var members0 = editing ? String(db_xraylite["xraylite_conf_lb_members_" + id] || "").split(",") : chosen0;
+	return out;
+}
+
+function initLbForm(id) {
+	lb_editing_id = id || "";
+	var all = getAllConfigs();
+	var members0 = id ? String(db_xraylite["xraylite_conf_lb_members_" + id] || "").split(",") : [];
+	var cands = lbCandidateNodes();
+	var avail = {};
+	for (var i = 0; i < cands.length; i++) avail[cands[i].id] = 1;
 	var box = $("#xl_lb_members");
 	box.empty();
-	for (var i = 0; i < normal.length; i++) {
-		box.append('<label style="display:inline-block;width:48%;margin:2px 0;"><input type="checkbox" class="xl_lb_member" value="' + normal[i].id + '" ' + (members0.indexOf(normal[i].id) >= 0 ? 'checked' : '') + '/> ' + normal[i].name + '</label>');
+	for (var i = 0; i < cands.length; i++) {
+		var c = cands[i];
+		box.append('<label style="display:inline-block;width:48%;margin:2px 0;"><input type="checkbox" class="xl_lb_member" value="' + c.id + '" ' + (members0.indexOf(c.id) >= 0 ? 'checked' : '') + '/> <font color="' + (c.proto == "Trojan" ? "#e2c628" : "#6fa8ff") + '">[' + c.proto + ']</font> ' + c.name + '</label>');
 	}
-	$("#xl_lb_id").val(id || "");
-	$("#xl_lb_name").val(editing ? String(db_xraylite["xraylite_conf_name_" + id] || "").replace(/^负载均衡-/, "") : String(Object.keys(all).length + 1));
-	$("#xl_lb_strategy").val(editing ? (db_xraylite["xraylite_conf_lb_strategy_" + id] || "leastPing") : "leastPing");
-	$("#xl_lb_dialog").show();
+	if (!cands.length) {
+		box.append('<div style="color:#FF9900;">当前没有可用的 VLESS / Trojan 成员节点，请先添加至少 2 个节点。</div>');
+	}
+	if (id) {
+		for (var i = 0; i < members0.length; i++) {
+			if (members0[i] && !avail[members0[i]]) {
+				box.append('<div style="color:#FF9900;width:100%;">原成员节点 ' + members0[i] + ' 已失效或不受支持，请重新勾选。</div>');
+			}
+		}
+	}
+	var mx = 0;
+	for (var f in all) { var n = parseInt(f); if (!isNaN(n) && n > mx) mx = n; }
+	if (!id && mx + 1 > node_global_max) node_global_max = mx + 1;
+	var rawName = id ? String(db_xraylite["xraylite_conf_name_" + id] || "") : String(mx + 1);
+	$("#xl_lb_name").val(rawName.replace(/^负载均衡-/, ""));
+	$("#xl_lb_strategy").val(id ? (db_xraylite["xraylite_conf_lb_strategy_" + id] || "leastPing") : "leastPing");
+	lb_form_initialized = true;
+}
+
+function lbTabClick() {
+	if (!lb_form_initialized) initLbForm("");
+	tabclickhandler(5);
+}
+
+function openLbEditor(id) {
+	checkTime = 2001;
+	initLbForm(id);
+	$("#vpnc_settings").fadeIn(200);
+	tabclickhandler(5);
 }
 
 function saveLbNode() {
-	var id = $("#xl_lb_id").val();
-	var name = "负载均衡-" + $.trim($("#xl_lb_name").val());
+	var id = lb_editing_id;
+	var suffix = $.trim($("#xl_lb_name").val());
+	var name = "负载均衡-" + suffix;
 	var strategy = $("#xl_lb_strategy").val();
+	if (LB_STRATEGIES.indexOf(strategy) < 0) { alert("不支持的调度策略！"); return; }
+	if (!suffix || name.length > 96) { alert("名称长度需在 1-91 个字符之间！"); return; }
 	var members = [];
 	$("input.xl_lb_member:checked").each(function(){ members.push($(this).val()); });
-	if (name.length <= 5 || name.length > 96) { alert("名称长度需在 1-91 个字符之间！"); return; }
 	if (members.length < 2 || members.length > 8) { alert("请选择 2-8 个成员节点！"); return; }
-	var dup = {};
-	for (var i = 0; i < members.length; i++) { if (dup[members[i]]) { alert("成员节点不能重复！"); return; } dup[members[i]] = 1; }
+	var dup = {}, valid = {};
+	var cands = lbCandidateNodes();
+	for (var i = 0; i < cands.length; i++) valid[cands[i].id] = 1;
+	for (var i = 0; i < members.length; i++) {
+		if (dup[members[i]] || !valid[members[i]]) { alert("成员节点无效或重复！"); return; }
+		dup[members[i]] = 1;
+	}
 	var nid = id;
 	if (!nid) {
 		var all = getAllConfigs(); var mx = 0;
 		for (var f in all) { var n = parseInt(f); if (!isNaN(n) && n > mx) mx = n; }
 		nid = String(mx + 1);
+		if (mx + 1 > node_global_max) node_global_max = mx + 1;
 	}
+	var oldStrategy = id ? String(db_xraylite["xraylite_conf_lb_strategy_" + id] || "") : "";
+	var oldMembers = id ? String(db_xraylite["xraylite_conf_lb_members_" + id] || "") : "";
 	var ns = {};
-	ns["xraylite_conf_name_" + nid] = Base64.encode(name);
+	ns["xraylite_conf_name_" + nid] = name;
 	ns["xraylite_conf_kind_" + nid] = "lb";
 	ns["xraylite_conf_lb_strategy_" + nid] = strategy;
 	ns["xraylite_conf_lb_members_" + nid] = members.join(",");
 	ns["xraylite_conf_type_" + nid] = "3";
 	$.ajax({
-		url: '/applydb.cgi?use_rm=0&p=xraylite_conf',
+		url: '/applydb.cgi?p=xraylite_conf',
 		contentType: "application/x-www-form-urlencoded",
 		dataType: "text",
 		data: $.param(ns),
-		success: function(){ $("#xl_lb_dialog").hide(); refresh_table(); },
+		success: function() {
+			E("vpnc_settings").style.display = "none";
+			lb_editing_id = "";
+			lb_form_initialized = false;
+			var active = String(db_xraylite["xraylite_conf_node"] || "") == String(nid);
+			var members_s = members.join(",");
+			if (active && (oldStrategy != strategy || oldMembers != members_s || String(db_xraylite["xraylite_basic_kind"] || "") != "lb" || String(db_xraylite["xraylite_basic_lb_strategy"] || "") != strategy || String(db_xraylite["xraylite_basic_lb_members"] || "") != members_s)) {
+				push_data({
+					"xraylite_basic_kind": "lb",
+					"xraylite_basic_lb_strategy": strategy,
+					"xraylite_basic_lb_members": members_s,
+					"SystemCmd": "xraylite_start.sh",
+					"action_mode": " Refresh ",
+					"current_page": "Module_xraylite.asp"
+				});
+				setTimeout("refresh_table()", 800);
+			} else {
+				refresh_table();
+			}
+		},
 		error: function(){ alert("保存失败！"); }
 	});
 }
@@ -1606,7 +1713,7 @@ function edit_conf_table(o) { //编辑节点功能，显示编辑面板
 	confs = getAllConfigs();
 	id = ids[ids.length - 1];
 	var c = confs[id];
-	if (c && c.kind == "lb") { openLbDialog(id); return; }
+	if (c && c.kind == "lb") { openLbEditor(id); return; }
 	var params1_base64 = ["password"];
 	var params1_check = ["v2ray_use_json", "v2ray_mux_enable","allowinsecure","fragment"];
 	var params1_input = ["name", "server", "port", "v2ray_uuid", "v2ray_alterid", "v2ray_protocol", "v2ray_security", "v2ray_network", "v2ray_headtype_tcp", "v2ray_headtype_kcp","v2ray_serviceName", "v2ray_network_path", "v2ray_xhttp_mode", "v2ray_xhttp_extra", "v2ray_network_host", "v2ray_network_tlshost", "v2ray_network_flow", "v2ray_network_security", "v2ray_mux_concurrency", "trojan_sni", "fingerprint", "xray_publicKey", "xray_shortId"];
@@ -2861,7 +2968,7 @@ function set_cron(action) {
 											<img id="return_btn" onclick="reload_Soft_Center();" align="right" style="cursor:pointer;position:absolute;margin-left:-30px;margin-top:-25px;" title="返回软件中心" src="/images/backprev.png" onMouseOver="this.src='/images/backprevclick.png'" onMouseOut="this.src='/images/backprev.png'"></img>
 										</div>
 										<div style="margin-left:5px;margin-top:10px;margin-bottom:10px"><img src="/images/New_ui/export/line_export.png"></div>
-										<div class="SimpleNote" id="head_illustrate"><a target="_blank" href="https://github.com/angelineage/xraylite" ><em><u>本插件</u></em></a>是基于 <a target="_blank" href="https://github.com/XTLS/Xray-core"><em><u>Xray 内核</u></em></a> 的精简版XrayLite工具，支持 VLESS / VMess / Trojan / Trojan-Go，含 XHTTP、Reality 与本地聚合。</div>
+										<div class="SimpleNote" id="head_illustrate"><a target="_blank" href="https://github.com/angelineage/xraylite" ><em><u>本插件</u></em></a>是基于 <a target="_blank" href="https://github.com/XTLS/Xray-core"><em><u>Xray 内核</u></em></a> 的精简版XrayLite工具，支持 VLESS / VMess / Trojan / Trojan-Go，含 XHTTP、Reality 与负载均衡节点。</div>
 										<div style="margin-top: 0px;text-align: center;font-size: 18px;margin-bottom: 0px;" class="formfontdesc" id="cmdDesc"></div>
 										<!-- this is the popup area for status -->
 										<div id="detail_status"  class="content_status" style="box-shadow: 3px 3px 10px #000;margin-top: 0px;display: none;">
@@ -2966,6 +3073,7 @@ function set_cron(action) {
 													  		
 													  		<td width="17%" align="center" id="v2rayTitle" onclick="tabclickhandler(3);">添加V2Ray配置</td>
 															<td width="17%" align="center" id="trojanTitle" onclick="tabclickhandler(4);">添加Trojan配置</td>
+													<td width="17%" align="center" id="lbTitle" onclick="lbTabClick();">添加负载均衡</td>
 															
 															</tr>
 														</table>
@@ -2974,8 +3082,34 @@ function set_cron(action) {
 												<tr>
 													<td>
 														<!-- vpnc_pptp/l2tp start  -->
+														<div id="xl_lb_form" style="display:none;">
+															<table width="100%" border="1" align="center" cellpadding="4" cellspacing="0" class="FormTable">
+																<tr>
+																	<th width="35%">节点别名</th>
+																	<td><span style="color:#aab;">负载均衡-</span><input type="text" maxlength="91" id="xl_lb_name" name="xl_lb_name" value="" class="input_xl_table" style="width:260px;" autocorrect="off" autocapitalize="off"/></td>
+																</tr>
+																<tr>
+																	<th width="35%">调度策略</th>
+																	<td>
+																		<select id="xl_lb_strategy" name="xl_lb_strategy" style="width:180px;" class="input_option">
+																			<option value="leastPing">最低延迟（推荐）</option>
+																			<option value="roundRobin">轮询</option>
+																			<option value="random">随机</option>
+																		</select>
+																		<a class="hintstyle" href="javascript:void(0);" onclick="openssHint(211)"><u>说明</u></a>
+																	</td>
+																</tr>
+																<tr>
+																	<th width="35%">成员节点</th>
+																	<td>
+																		<div id="xl_lb_members" style="max-height:260px;overflow:auto;"></div>
+																		<div style="color:#FFCC00;margin-top:6px;">选择 2-8 个 VLESS / Trojan 节点（不支持 Trojan-Go 与自定义 JSON）。按新连接分配成员，单条连接不会叠加带宽；成员出口地区不同时请勿混用敏感站点。</div>
+																	</td>
+																</tr>
+															</table>
+														</div>
 														<div>
-														<table width="100%" border="1" align="center" cellpadding="4" cellspacing="0" class="FormTable">
+														<table id="xl_node_form_table" width="100%" border="1" align="center" cellpadding="4" cellspacing="0" class="FormTable">
 															<tr id="v2ray_use_json_tr" style="display: none;">
 																<th width="35%">
 																	使用json配置&nbsp;&nbsp;<a class="hintstyle" href="javascript:void(0);" onclick="openssHint(27)"><font color="#ffcc00"><u>[说明]</u></font></a>
@@ -3252,7 +3386,8 @@ function set_cron(action) {
 											<div style="margin-top:5px;padding-bottom:10px;width:100%;text-align:center;">
 												<input class="button_gen" style="margin-left: 160px;" type="button" onclick="cancel_add_rule();" id="cancelBtn" value="返回">
 												<input id="add_node" class="button_gen" type="button" onclick="add_xl_node_conf(save_flag);" value="添加">
-												<input id="edit_node" style="display: none;" class="button_gen" type="button" onclick="edit_xl_node_conf(save_flag);" value="修改">	
+												<input id="edit_node" style="display: none;" class="button_gen" type="button" onclick="edit_xl_node_conf(save_flag);" value="修改">
+																<input id="lb_save_btn" style="display: none;" class="button_gen" type="button" onclick="saveLbNode();" value="添加">	
 												<a id="continue_add" style="display: none;margin-left: 20px;"><input id="continue_add_box" type="checkbox"  />连续添加</a>
 											</div>	
 										      <!--===================================Ending of vpnc setting Content===========================================-->			
@@ -3574,21 +3709,11 @@ function set_cron(action) {
 												</tr>
 											</table>
 										</div>
-										<div id="xl_lb_dialog" style="display:none;position:fixed;top:15%;left:50%;transform:translateX(-50%);width:min(620px,92vw);background:#2b3d47;border:1px solid #667d88;z-index:9999;padding:16px;">
-	<h3 style="margin:0 0 10px;">负载均衡节点</h3>
-	<input type="hidden" id="xl_lb_id">
-	<div style="margin:6px 0;">名称前缀：负载均衡-<input id="xl_lb_name" type="text" maxlength="91" style="width:220px;"/></div>
-	<div style="margin:6px 0;">调度策略：<select id="xl_lb_strategy" class="input_option"><option value="leastPing">最低延迟（推荐）</option><option value="leastLoad">最低负载</option><option value="roundRobin">轮询</option><option value="random">随机</option></select></div>
-	<div style="margin:6px 0;">成员节点（2-8 个）：<div id="xl_lb_members" style="margin-top:4px;max-height:220px;overflow:auto;"></div></div>
-	<div style="margin-top:12px;"><input type="button" class="button_gen" value="保存" onclick="saveLbNode();"/>&nbsp;<input type="button" class="button_gen" value="关闭" onclick="$('#xl_lb_dialog').hide();"/></div>
-	<p style="color:#FFCC00;margin:8px 0 0;">按新连接分配成员，单条连接不会叠加带宽；成员出口地区不同时请勿混用敏感站点。</p>
-</div>
-<!-- 节点面板 -->
+										<!-- 节点面板 -->
 										<div id="xl_node_list_table_th" style="display: none; height:40px;margin:-1px 0px 0px 0px">
 											<table style="margin:-1px 0px 0px 0px;table-layout:fixed;" width="100%" border="1" align="center" cellpadding="4" cellspacing="0" bordercolor="#6b8fa3" class="FormTable1">
 												<tr height="40px">
-													<th style="width:28px;">选</th>
-<th style="width:150px;"><a class="hintstyle" href="javascript:void(0);" onclick="openssHint(17)">节点名称</a></th>
+													<th style="width:150px;"><a class="hintstyle" href="javascript:void(0);" onclick="openssHint(17)">节点名称</a></th>
 													<th style="width:120px;"><a class="hintstyle" href="javascript:void(0);" onclick="openssHint(18)">服务器地址</a></th>
 													<th style="width:61px;">端口</th>
 													<th style="width:86px;"><a class="hintstyle" href="javascript:void(0);" onclick="openssHint(19)">延迟评分</a></th>
@@ -3602,8 +3727,7 @@ function set_cron(action) {
 											<div id="xl_node_list_table_main" style="width:748px;">
 												<table id="xl_node_list_table" style="margin:-1px 0px 0px 0px;" width="100%" border="1" align="center" cellpadding="4" cellspacing="0" bordercolor="#6b8fa3" class="FormTable1">
 													<tr id="hide_when_folw" height="40px" style="display: none;">
-														<th style="width:28px;">选</th>
-<th style="width:150px;"><a class="hintstyle" href="javascript:void(0);" onclick="openssHint(17)">节点名称</a></th>
+														<th style="width:150px;"><a class="hintstyle" href="javascript:void(0);" onclick="openssHint(17)">节点名称</a></th>
 														<th style="width:120px;"><a class="hintstyle" href="javascript:void(0);" onclick="openssHint(18)">服务器地址</a></th>
 														<th style="width:61px;">端口</th>
 														<th style="width:86px;"><a class="hintstyle" href="javascript:void(0);" onclick="openssHint(19)">延迟评分</a></th>
@@ -3635,7 +3759,6 @@ function set_cron(action) {
 													<td>
 														<div id="node_return_button" class="apply_gen" style="margin-left: 188px;;float: left;">
 															<input id="add_xl_node" class="button_gen" onClick="Add_profile()" type="button" value="添加节点"/>
-																	<input id="xl_lb_create" class="button_gen" onClick="openLbDialog()" type="button" value="负载均衡" title="勾选 2-8 个 VLESS/Trojan 节点创建负载均衡节点"/>
 														</div>
 													</td>
 												</tr>

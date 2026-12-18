@@ -630,8 +630,9 @@ fn render_lb(s: &Store, profile: &Profile) -> Result<Value, String> {
         let v = get(s, Scope::Runtime, "lb_strategy");
         if v.is_empty() { "leastPing".to_string() } else { v }
     };
+    // v26.6.1 merlin_client build disables leastLoad at config load time.
     match strategy.as_str() {
-        "leastPing" | "leastLoad" | "roundRobin" | "random" => {}
+        "leastPing" | "roundRobin" | "random" => {}
         other => return Err(format!("unsupported lb strategy: {}", other)),
     }
 
@@ -647,9 +648,14 @@ fn render_lb(s: &Store, profile: &Profile) -> Result<Value, String> {
     if members.len() > 8 {
         return Err(format!("lb node supports at most 8 members, got {}", members.len()));
     }
+    for (idx, m) in members.iter().enumerate() {
+        if members[..idx].iter().any(|x| x == m) {
+            return Err(format!("lb member {} is duplicated", m));
+        }
+    }
 
     let mut tags: Vec<String> = Vec::with_capacity(members.len());
-    let mut outbounds: Vec<Value> = Vec::with_capacity(members.len());
+    let mut outbounds: Vec<Value> = Vec::with_capacity(members.len() * 2);
     for (i, nu) in members.iter().enumerate() {
         if get(s, Scope::Node(nu), "kind") == "lb" {
             return Err(format!("lb member {} is itself a lb node", nu));
@@ -674,18 +680,40 @@ fn render_lb(s: &Store, profile: &Profile) -> Result<Value, String> {
             return Err(format!("lb member {} has unsupported type {}", nu, ty));
         };
         let arr = match cfg.get_mut("outbounds") {
-            Some(Value::Array(a)) => a,
+            Some(Value::Array(a)) => std::mem::take(a),
             _ => return Err(format!("lb member {} rendered no outbounds", nu)),
         };
-        let first = arr.first_mut().ok_or_else(|| format!("lb member {} rendered empty outbounds", nu))?;
+        let mut member_out = arr
+            .first()
+            .cloned()
+            .ok_or_else(|| format!("lb member {} rendered empty outbounds", nu))?;
         let tag = format!("lb-{}", i);
-        if let Some(obj) = first.as_object_mut() {
+        if let Some(obj) = member_out.as_object_mut() {
             obj.insert("tag".into(), Value::String(tag.clone()));
         }
-        // fragment outbound is a helper for a single outbound; it is not a balancer member.
-        let member_out = first.clone();
-        tags.push(tag);
-        outbounds.push(member_out);
+        // fragment is a helper outbound of a single member; give it a unique tag
+        // so multiple members can each keep their own dialerProxy.
+        if fragment_enabled(s, Scope::Node(nu)) {
+            let frag_tag = format!("lb-frag-{}", i);
+            if let Some(obj) = member_out.as_object_mut() {
+                if let Some(ss) = obj.get_mut("streamSettings").and_then(|v| v.as_object_mut()) {
+                    ss.insert("sockopt".into(), json!({"dialerProxy": frag_tag}));
+                }
+            }
+            let mut helper = arr
+                .get(1)
+                .cloned()
+                .ok_or_else(|| format!("lb member {} missing fragment outbound", nu))?;
+            if let Some(h) = helper.as_object_mut() {
+                h.insert("tag".into(), Value::String(frag_tag));
+            }
+            tags.push(tag);
+            outbounds.push(member_out);
+            outbounds.push(helper);
+        } else {
+            tags.push(tag);
+            outbounds.push(member_out);
+        }
     }
 
     let inbound_tags: Vec<String> = match profile {
@@ -907,6 +935,12 @@ pub fn render_runtime_with_kind(s: &Store, kind: &str) -> Result<Value, String> 
 
 pub fn render_node_webtest(s: &Store, nu: &str, port: u16, log_path: &str) -> Result<Value, String> {
     let scope = Scope::Node(nu);
+    if get(s, scope, "kind") == "lb" {
+        return Err(format!(
+            "node {} is a load-balance node; single-node webtest is not supported",
+            nu
+        ));
+    }
     let ty = get(s, scope, "type");
     let profile = Profile::Webtest {
         port,
@@ -1063,7 +1097,7 @@ mod tests {
     fn lb_node_renders_balancer_and_observatory() {
         let mut pairs = lb_member_pairs();
         pairs.push(("xraylite_basic_kind", "lb"));
-        pairs.push(("xraylite_basic_lb_strategy", "leastLoad"));
+        pairs.push(("xraylite_basic_lb_strategy", "roundRobin"));
         pairs.push(("xraylite_basic_lb_members", "1,2"));
         let s = store(&pairs);
         let cfg = render_runtime(&s).unwrap();
@@ -1075,15 +1109,15 @@ mod tests {
         let bal = &cfg["routing"]["balancers"][0];
         assert_eq!(bal["tag"], "balancer-main");
         assert_eq!(bal["selector"], json!(["lb-0", "lb-1"]));
-        assert_eq!(bal["strategy"]["type"], "leastLoad");
+        assert_eq!(bal["strategy"]["type"], "roundRobin");
         assert_eq!(cfg["routing"]["rules"][0]["balancerTag"], "balancer-main");
         assert_eq!(cfg["observatory"]["subjectSelector"], json!(["lb-0", "lb-1"]));
         assert_eq!(cfg["observatory"]["probeInterval"], "15s");
     }
 
     #[test]
-    fn lb_node_all_four_strategies() {
-        for strategy in ["leastPing", "leastLoad", "roundRobin", "random"] {
+    fn lb_node_all_supported_strategies() {
+        for strategy in ["leastPing", "roundRobin", "random"] {
             let mut pairs = lb_member_pairs();
             pairs.push(("xraylite_basic_kind", "lb"));
             pairs.push(("xraylite_basic_lb_strategy", strategy));
@@ -1116,6 +1150,45 @@ mod tests {
         pairs.push(("xraylite_basic_lb_members", "1,2"));
         let s = store(&pairs);
         assert!(render_runtime(&s).is_err());
+
+        let mut pairs = lb_member_pairs();
+        pairs.push(("xraylite_basic_kind", "lb"));
+        pairs.push(("xraylite_basic_lb_members", "1,1"));
+        let s = store(&pairs);
+        assert!(render_runtime(&s).is_err());
+
+        // leastLoad is disabled in the v26.6.1 merlin_client kernel build.
+        let mut pairs = lb_member_pairs();
+        pairs.push(("xraylite_basic_kind", "lb"));
+        pairs.push(("xraylite_basic_lb_strategy", "leastLoad"));
+        pairs.push(("xraylite_basic_lb_members", "1,2"));
+        let s = store(&pairs);
+        assert!(render_runtime(&s).is_err());
+    }
+
+    #[test]
+    fn lb_node_keeps_member_fragment_outbound() {
+        let mut pairs = lb_member_pairs();
+        pairs.push(("xraylite_conf_fragment_1", "1"));
+        pairs.push(("xraylite_basic_kind", "lb"));
+        pairs.push(("xraylite_basic_lb_members", "1,2"));
+        let s = store(&pairs);
+        let cfg = render_runtime(&s).unwrap();
+        let obs = cfg["outbounds"].as_array().unwrap();
+        assert_eq!(obs.len(), 3);
+        assert_eq!(obs[0]["tag"], "lb-0");
+        assert_eq!(obs[0]["streamSettings"]["sockopt"]["dialerProxy"], "lb-frag-0");
+        assert_eq!(obs[1]["tag"], "lb-frag-0");
+        assert_eq!(obs[2]["tag"], "lb-1");
+        assert_eq!(cfg["routing"]["balancers"][0]["selector"], json!(["lb-0", "lb-1"]));
+        assert_eq!(cfg["observatory"]["subjectSelector"], json!(["lb-0", "lb-1"]));
+    }
+
+    #[test]
+    fn lb_node_cannot_be_webtested_alone() {
+        let s = store(&[("xraylite_conf_kind_1", "lb")]);
+        let err = render_node_webtest(&s, "1", 24001, "/tmp/wt.log").unwrap_err();
+        assert!(err.contains("load-balance node"));
     }
 
     #[test]

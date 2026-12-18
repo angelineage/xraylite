@@ -81,6 +81,11 @@ detect(){
 }
 
 prepare(){
+	# 存在负载均衡节点时不做节点重排，避免成员 id 失效
+	if dbus list xraylite_conf_kind_ 2>/dev/null | grep -q "=lb$"; then
+		echo_date "检测到负载均衡节点，跳过节点重排以保留成员引用。"
+		return 0
+	fi
 	# 0 检测排序
 	seq_nu=`dbus list xraylite_conf_|grep _name_ | cut -d "=" -f1|cut -d "_" -f4|sort -n|wc -l`
 	seq_max_nu=`dbus list xraylite_conf_|grep _name_ | cut -d "=" -f1|cut -d "_" -f4|sort -rn|head -n1`
@@ -582,6 +587,14 @@ update_vless_config(){
 ##################################################################################################
 
 
+is_lb_member(){
+	local _m
+	for _m in $(dbus list xraylite_conf_lb_members_ 2>/dev/null | cut -d= -f2 | tr ',' ' '); do
+		[ "$_m" = "$1" ] && return 0
+	done
+	return 1
+}
+
 del_none_exist(){
 # "删除订阅服务器已经不存在的节点"
 	#[ -n "$group" ] && group_base64=`echo $group | base64 | tr -d '\n' | sed 's/ -//g'`
@@ -593,6 +606,10 @@ del_none_exist(){
 			for localindex in $del_index
 			do 
 			if [ -n "`dbus get xraylite_conf_name_$localindex`" ]; then
+				if is_lb_member "$localindex"; then
+					echo_date "节点：$(dbus get xraylite_conf_name_$localindex) 正被负载均衡节点使用，跳过自动删除！"
+					continue
+				fi
 				echo_date 删除节点：`dbus get xraylite_conf_name_$localindex` ，因为该节点在订阅服务器上已经不存在...
 				if [ "`dbus get xraylite_conf_type_$localindex`" = "3" ] && [ "`dbus get xraylite_conf_v2ray_protocol_$localindex`" = "vmess" ];then	 #vmess
 					let delnum3+=1
@@ -983,6 +1000,10 @@ start_update(){
 					confs_nu=`dbus list xraylite_conf_group_ | while IFS="=" read -r _k _v; do [ "$_v" = "$local_group" ] && echo "${_k##*_}"; done`
 					for conf_nu in $confs_nu
 					do
+						if is_lb_member "$conf_nu"; then
+							echo_date "节点：$(dbus get xraylite_conf_name_$conf_nu) 正被负载均衡节点使用，跳过自动删除！"
+							continue
+						fi
 						dbus remove xraylite_conf_group_$conf_nu
 						dbus remove xraylite_conf_method_$conf_nu
 						dbus remove xraylite_conf_name_$conf_nu
@@ -1117,6 +1138,10 @@ remove_online(){
 	remove_nus=`dbus list xraylite_conf_|grep _group_ | cut -d "=" -f 1 | cut -d "_" -f4 | sort -n`
 	for remove_nu in $remove_nus
 	do
+		if is_lb_member "$remove_nu"; then
+			echo_date "节点：$(dbus get xraylite_conf_name_$remove_nu) 正被负载均衡节点使用，跳过删除！"
+			continue
+		fi
 	#	echo_date 移除第 $remove_nu 节点...
 		dbus remove xraylite_conf_group_$remove_nu
 		dbus remove xraylite_conf_method_$remove_nu
