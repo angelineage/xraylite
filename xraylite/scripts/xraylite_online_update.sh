@@ -94,7 +94,7 @@ prepare(){
 	rm -rf /tmp/xraylite_conf.sh
 	touch /tmp/xraylite_conf.sh
 	chmod 700 /tmp/xraylite_conf.sh
-	_conf_fields="method name password port ss_v2ray server group v2ray_use_json v2ray_uuid v2ray_alterid v2ray_security v2ray_network v2ray_headtype_tcp v2ray_serviceName v2ray_headtype_kcp v2ray_network_path v2ray_network_host v2ray_network_security allowinsecure v2ray_mux_enable v2ray_mux_concurrency v2ray_json trojan_binary trojan_network trojan_sni type v2ray_protocol v2ray_network_tlshost v2ray_network_flow v2ray_xhttp_mode v2ray_xhttp_extra fingerprint xray_publicKey xray_shortId"
+	_conf_fields="method name password port ss_v2ray server group kind lb_strategy lb_members v2ray_use_json v2ray_uuid v2ray_alterid v2ray_security v2ray_network v2ray_headtype_tcp v2ray_serviceName v2ray_headtype_kcp v2ray_network_path v2ray_network_host v2ray_network_security allowinsecure v2ray_mux_enable v2ray_mux_concurrency v2ray_json trojan_binary trojan_network trojan_sni type v2ray_protocol v2ray_network_tlshost v2ray_network_flow v2ray_xhttp_mode v2ray_xhttp_extra fingerprint xray_publicKey xray_shortId"
 	emit_conf_set(){
 		local _f="$1" _old="$2" _new="$3" _v _b64
 		_v="$(dbus get "xraylite_conf_${_f}_${_old}")"
@@ -609,6 +609,9 @@ del_none_exist(){
 					dbus remove xraylite_conf_group_$localindex
 					dbus remove xraylite_conf_method_$localindex
 					dbus remove xraylite_conf_name_$localindex
+					dbus remove xraylite_conf_kind_$localindex
+					dbus remove xraylite_conf_lb_strategy_$localindex
+					dbus remove xraylite_conf_lb_members_$localindex
 					dbus remove xraylite_conf_password_$localindex
 					dbus remove xraylite_conf_port_$localindex
 					dbus remove xraylite_conf_server_$localindex
@@ -650,6 +653,11 @@ del_none_exist(){
 }
 
 remove_node_gap(){
+	# 存在负载均衡节点时不做节点重排，避免成员 id 失效
+	if dbus list xraylite_conf_kind_ 2>/dev/null | grep -q "=lb$"; then
+		echo_date "检测到负载均衡节点，跳过节点重排以保留成员引用。"
+		return 0
+	fi
 	local SEQ=$(dbus list xraylite_conf_|grep _name_|cut -d "_" -f 4|cut -d "=" -f 1|sort -n)
 	local MAX=$(dbus list xraylite_conf_|grep _name_|cut -d "_" -f 4|cut -d "=" -f 1|sort -rn|head -n1)
 	local MAX_adj
@@ -681,6 +689,9 @@ remove_node_gap(){
 				[ -n "$(dbus get xraylite_conf_group_$nu)" ] && dbus set xraylite_conf_group_"$y"="$(dbus get xraylite_conf_group_$nu)" && dbus remove xraylite_conf_group_$nu
 				[ -n "$(dbus get xraylite_conf_method_$nu)" ] && dbus set xraylite_conf_method_"$y"="$(dbus get xraylite_conf_method_$nu)" && dbus remove xraylite_conf_method_$nu
 				[ -n "$(dbus get xraylite_conf_name_$nu)" ] && dbus set xraylite_conf_name_"$y"="$(dbus get xraylite_conf_name_$nu)" && dbus remove xraylite_conf_name_$nu
+				[ -n "$(dbus get xraylite_conf_kind_$nu)" ] && dbus set xraylite_conf_kind_"$y"="$(dbus get xraylite_conf_kind_$nu)" && dbus remove xraylite_conf_kind_$nu
+				[ -n "$(dbus get xraylite_conf_lb_strategy_$nu)" ] && dbus set xraylite_conf_lb_strategy_"$y"="$(dbus get xraylite_conf_lb_strategy_$nu)" && dbus remove xraylite_conf_lb_strategy_$nu
+				[ -n "$(dbus get xraylite_conf_lb_members_$nu)" ] && dbus set xraylite_conf_lb_members_"$y"="$(dbus get xraylite_conf_lb_members_$nu)" && dbus remove xraylite_conf_lb_members_$nu
 				[ -n "$(dbus get xraylite_conf_password_$nu)" ] && dbus set xraylite_conf_password_"$y"="$(dbus get xraylite_conf_password_$nu)" && dbus remove xraylite_conf_password_$nu
 				[ -n "$(dbus get xraylite_conf_port_$nu)" ] && dbus set xraylite_conf_port_"$y"="$(dbus get xraylite_conf_port_$nu)" && dbus remove xraylite_conf_port_$nu
 				[ -n "$(dbus get xraylite_conf_ss_v2ray_$nu)" ] && dbus set xraylite_conf_ss_v2ray_"$y"="$(dbus get xraylite_conf_ss_v2ray_$nu)"  && dbus remove xraylite_conf_ss_v2ray_$nu
@@ -975,6 +986,9 @@ start_update(){
 						dbus remove xraylite_conf_group_$conf_nu
 						dbus remove xraylite_conf_method_$conf_nu
 						dbus remove xraylite_conf_name_$conf_nu
+					dbus remove xraylite_conf_kind_$conf_nu
+					dbus remove xraylite_conf_lb_strategy_$conf_nu
+					dbus remove xraylite_conf_lb_members_$conf_nu
 						dbus remove xraylite_conf_password_$conf_nu
 						dbus remove xraylite_conf_port_$conf_nu
 						dbus remove xraylite_conf_server_$conf_nu
@@ -1107,6 +1121,9 @@ remove_online(){
 		dbus remove xraylite_conf_group_$remove_nu
 		dbus remove xraylite_conf_method_$remove_nu
 		dbus remove xraylite_conf_name_$remove_nu
+					dbus remove xraylite_conf_kind_$remove_nu
+					dbus remove xraylite_conf_lb_strategy_$remove_nu
+					dbus remove xraylite_conf_lb_members_$remove_nu
 		dbus remove xraylite_conf_password_$remove_nu
 		dbus remove xraylite_conf_port_$remove_nu
 		dbus remove xraylite_conf_server_$remove_nu

@@ -1,4 +1,4 @@
-# XrayLite 0.0.4 — 轻量 Xray 插件 for koolshare Merlin 380 ARM
+# XrayLite 0.0.5 — 轻量 Xray 插件 for koolshare Merlin 380 ARM
 
 基于 fancyss_arm380 精简重构：**仅保留 Xray 内核**，移除 SS / SSR / KoolGame / NaiveProxy / Hysteria2 / AnyTLS / haproxy 负载均衡等全部非 Xray 组件。
 
@@ -7,13 +7,13 @@
 * **内核**：Xray（唯一内核，v26.6.1）
 * **协议**：VLESS、VMess、Trojan、Trojan-Go（均由 Xray 处理）
 * **传输**：TCP / WebSocket / HTTP/2 / gRPC / **XHTTP**（含 mode、extra）、XTLS Vision、Reality
-* **功能**：Xray 本地聚合（leastPing / roundRobin / random）、多链接订阅、VLESS/VMess/Trojan 订阅导入
+* **功能**：负载均衡节点（leastPing / leastLoad / roundRobin / random，2-8 个 VLESS/Trojan 成员；按新连接分配，重启后约 15s 完成健康探测）、多链接订阅、VLESS/VMess/Trojan 订阅导入
 * **DNS**：`xl_dns`（Rust 单二进制，分流 + DoH，默认）或纯 DoH；保留 dnsmasq 域名分流与逐域名例外。
 * **分流**：gfwlist / chnroute / 大陆白名单 / 全局 / 回国模式、访问控制、DNS 劫持
 
 ## 已移除
 
-SS/SSR 原生内核及其插件、Shadowsocks 2022 节点入口、KoolGame 专用通道、KCPTUN / UDPspeeder / UDP2raw、HAProxy 负载均衡页、NaiveProxy / Hysteria2 / AnyTLS / Trojan-Go 独立二进制及历史版本回滚。Xray 本地聚合与游戏模式的 UDP 分流仍保留。
+SS/SSR 原生内核及其插件、Shadowsocks 2022 节点入口、KoolGame 专用通道、KCPTUN / UDPspeeder / UDP2raw、HAProxy 负载均衡页、NaiveProxy / Hysteria2 / AnyTLS / Trojan-Go 独立二进制及历史版本回滚。负载均衡节点与游戏模式的 UDP 分流仍保留。
 
 > 旧的国外 DNS 方案会在插件启动时迁移到 `xl_dns` 分流 + DoH。
 
@@ -80,6 +80,11 @@ upx-3.94 --lzma -9 -o bin/xlbox xlbox
 支持机型：RT-AC56U / AC68U / AC66U-B1 / AC1900P / AC87U / AC88U / AC3100 / AC3200 / AC5300；Netgear R6300V2 / R6400 / R6900 / R7000 / R8000 / R8500；Linksys EA6200~EA6900；华为 WS880。
 
 ## 更新记录
+
+### 0.0.5
+- 参考 k3xray 的负载均衡节点设计：节点列表勾选 2-8 个 VLESS/Trojan 节点，点「负载均衡」生成一条节点化配置，支持最低延迟 / 最低负载 / 轮询 / 随机四种策略；选用、编辑、删除方式与普通节点一致，成员被引用时禁止删除。
+- 移除旧的「Xray 本地聚合」页与手动复制 JSON 流程；旧 xagg JSON 配置仍可渲染兼容。
+- 升级 `xlctl` 渲染器支持 `kind=lb` 节点生成原生 balancer + observatory 配置（探测间隔 15s），`webtest` 自动跳过负载均衡节点。
 
 ### 0.0.4
 - 新增 `xlctl`（Rust，静态单文件）：节点/订阅链接解析、Xray/Trojan/Trojan-Go 配置渲染、节点测速编排、NAT 与 dnsmasq 规则规划、国内外连通性检测与进程看门狗；移除 `jq` 依赖（`json-server` 替代自定义 JSON 节点识别）。

@@ -150,6 +150,10 @@ pub fn run_webtest(store: Arc<Store>, opts: WebtestOptions) -> Result<(), String
         for k in store.keys() {
             if let Some(suf) = k.strip_prefix("xraylite_conf_name_") {
                 if !suf.is_empty() && suf.chars().all(|c| c.is_ascii_digit()) {
+                    // lb nodes have no single outbound to test; skip them.
+                    if store.get(&format!("xraylite_conf_kind_{}", suf)).trim() == "lb" {
+                        continue;
+                    }
                     if let Ok(n) = suf.parse::<u64>() {
                         set.insert(n);
                     }

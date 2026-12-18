@@ -211,7 +211,7 @@ xlctl watchdog [--once|--daemon] [--interval 60] [--cooldown 300] [--quiet] [--n
 - P2 规则规划器覆盖的是**静态可确定性规则**与 dnsmasq 配置文件内容；依赖实时系统状态的 ACL、KOOLPROXY/QOSO 插入、DNS 劫持、flush_nat 与软链仍由 shell 承担。
 - `status` 的 `--json` 输出格式目前未做兼容性承诺（供排障脚本使用）。
 - 本工具不修改 `xray` 配置语义之外的行为；`resolve_node_ip4json` 已改用 `xlctl json-server`，插件不再依赖 `jq`。
-- 自 XrayLite 0.0.4 起随插件发布并打包（`xraylite/bin/xlctl`，UPX 3.94 `--lzma -9` → 289,848 字节）。
+- 自 XrayLite 0.0.4 起随插件发布并打包；0.0.5 新增 lb 节点渲染（`xraylite/bin/xlctl`，UPX 3.94 `--lzma -9`）。
 
 ## 实机回归记录（R6300v2，2026-12-16）
 
@@ -223,3 +223,12 @@ xlctl watchdog [--once|--daemon] [--interval 60] [--cooldown 300] [--quiet] [--n
 - `health`/`status`：dbus 文本与旧格式一致，进程/端口探测正常。
 - `watchdog`：kill `xl_dns` 后自动检测并重启插件，恢复 xray/xl_dns 进程与 53 端口解析。
 - 原脚本已备份于路由器 `/tmp/xlctl_rollback/`（仅本次调试用，可随时清理）。
+
+
+## 负载均衡节点（0.0.5 新增）
+
+- 运行时 `xraylite_basic_kind=lb` 时，`render --kind xray|lb|auto` 统一走 `render_lb`；从 `xraylite_basic_lb_members` 读取成员节点编号（2-8 个），从 `xraylite_conf_*_<id>` 读取每个成员的协议/传输/凭据。
+- 成员仅支持 VLESS 与 Trojan（非 Trojan-Go、非自定义 JSON）；每个成员生成一个 `lb-N` 出站，统一挂到 `balancer-main` 与 `observatory`。
+- 策略：`leastPing`（默认）、`leastLoad`、`roundRobin`、`random`，由 `xraylite_basic_lb_strategy` 指定。
+- 旧的 `xagg_*` 自定义 JSON 聚合仍由 `render_custom` 兼容处理。
+- `webtest` 自动跳过 `kind=lb` 节点（负载均衡节点没有单一出站可测）。

@@ -38,7 +38,7 @@ update_ss() {
 		*) echo "更新包校验格式不支持。"; return 1 ;;
 	esac
 	command -v "$checksum" >/dev/null 2>&1 || { echo "缺少校验工具：$checksum"; return 1; }
-	workdir=$(mktemp -d /tmp/ss-update.XXXXXX) || return 1
+	workdir=/tmp/ss-update.$$; mkdir -p "$workdir" || return 1
 	trap 'rm -rf "$workdir"' 0
 	fetch -o "$workdir/package.tar.gz" "$main_url/latest/xraylite.tar.gz" || return 1
 	actual=$("$checksum" "$workdir/package.tar.gz" | awk 'NR == 1 { print $1 }')

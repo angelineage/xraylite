@@ -258,7 +258,7 @@ function save() {
 	//define dbus object to save
 	var dbus = {};
 	//key define
-	var params_input = ["xraylite_conf_node", "xraylite_basic_mode", "xraylite_basic_server", "xraylite_basic_port", "xraylite_conf_test_node", "xraylite_conf_test_domain", "xraylite_dns_china", "xraylite_dns_china_user", "xraylite_foreign_dns", "xraylite_chinadnsng_cache", "xraylite_chinadnsng_cache_stale", "xraylite_chinadnsng_verdict_cache", "xraylite_chinadnsng_cache_refresh", "xraylite_chinadnsng_timeout", "xraylite_chinadnsng_repeat", "xraylite_chinadnsng_default_tag", "xraylite_doh_preset", "xraylite_doh_primary", "xraylite_basic_rule_update", "xraylite_basic_rule_update_time", "xraylite_basic_online_links_goss", "xraylite_basic_node_update", "xraylite_basic_node_update_day", "xraylite_basic_node_update_hr", "xraylite_base64_links", "xraylite_acl_default_port", "xraylite_online_action", "xraylite_acl_default_mode", "xraylite_basic_v2ray_uuid", "xraylite_basic_v2ray_alterid", "xraylite_basic_v2ray_protocol", "xraylite_basic_v2ray_security", "xraylite_basic_v2ray_network", "xraylite_basic_v2ray_headtype_tcp", "xraylite_basic_v2ray_headtype_kcp", "xraylite_basic_v2ray_network_host", "xraylite_basic_v2ray_serviceName", "xraylite_basic_v2ray_network_path", "xraylite_basic_v2ray_xhttp_mode", "xraylite_basic_v2ray_xhttp_extra", "xraylite_basic_v2ray_network_tlshost", "xraylite_basic_trojan_sni", "xraylite_basic_trojan_binary", "xraylite_basic_trojan_network", "xraylite_basic_fingerprint", "xraylite_basic_v2ray_network_flow", "xraylite_basic_v2ray_network_security", "xraylite_basic_v2ray_mux_concurrency", "xraylite_basic_xray_publicKey", "xraylite_basic_xray_shortId", "xraylite_reboot_check", "xraylite_basic_week", "xraylite_basic_day", "xraylite_basic_inter_min", "xraylite_basic_inter_hour", "xraylite_basic_inter_day", "xraylite_basic_inter_pre", "xraylite_basic_time_hour", "xraylite_basic_time_min", "xraylite_basic_tri_reboot_time", "xraylite_basic_tri_reboot_policy", "xraylite_basic_server_resolver", "xraylite_basic_server_resolver_user"];
+	var params_input = ["xraylite_conf_node", "xraylite_basic_mode", "xraylite_basic_server", "xraylite_basic_port", "xraylite_conf_test_node", "xraylite_conf_test_domain", "xraylite_dns_china", "xraylite_dns_china_user", "xraylite_foreign_dns", "xraylite_chinadnsng_cache", "xraylite_chinadnsng_cache_stale", "xraylite_chinadnsng_verdict_cache", "xraylite_chinadnsng_cache_refresh", "xraylite_chinadnsng_timeout", "xraylite_chinadnsng_repeat", "xraylite_chinadnsng_default_tag", "xraylite_doh_preset", "xraylite_doh_primary", "xraylite_basic_rule_update", "xraylite_basic_rule_update_time", "xraylite_basic_online_links_goss", "xraylite_basic_node_update", "xraylite_basic_node_update_day", "xraylite_basic_node_update_hr", "xraylite_base64_links", "xraylite_acl_default_port", "xraylite_online_action", "xraylite_acl_default_mode", "xraylite_basic_v2ray_uuid", "xraylite_basic_v2ray_alterid", "xraylite_basic_v2ray_protocol", "xraylite_basic_v2ray_security", "xraylite_basic_v2ray_network", "xraylite_basic_v2ray_headtype_tcp", "xraylite_basic_v2ray_headtype_kcp", "xraylite_basic_v2ray_network_host", "xraylite_basic_v2ray_serviceName", "xraylite_basic_v2ray_network_path", "xraylite_basic_v2ray_xhttp_mode", "xraylite_basic_v2ray_xhttp_extra", "xraylite_basic_v2ray_network_tlshost", "xraylite_basic_trojan_sni", "xraylite_basic_trojan_binary", "xraylite_basic_trojan_network", "xraylite_basic_fingerprint", "xraylite_basic_v2ray_network_flow", "xraylite_basic_v2ray_network_security", "xraylite_basic_v2ray_mux_concurrency", "xraylite_basic_xray_publicKey", "xraylite_basic_xray_shortId", "xraylite_basic_kind", "xraylite_basic_lb_strategy", "xraylite_basic_lb_members", "xraylite_reboot_check", "xraylite_basic_week", "xraylite_basic_day", "xraylite_basic_inter_min", "xraylite_basic_inter_hour", "xraylite_basic_inter_day", "xraylite_basic_inter_pre", "xraylite_basic_time_hour", "xraylite_basic_time_min", "xraylite_basic_tri_reboot_time", "xraylite_basic_tri_reboot_policy", "xraylite_basic_server_resolver", "xraylite_basic_server_resolver_user"];
 	var params_check = ["xraylite_basic_enable", "xraylite_basic_gfwlist_update", "xraylite_basic_chnroute_update", "xraylite_basic_cdn_update", "xraylite_basic_v2ray_use_json", "xraylite_basic_v2ray_mux_enable", "xraylite_basic_allowinsecure", "xraylite_basic_fragment", "xraylite_basic_dns_hijack", "xraylite_basic_udp_sync", "xraylite_chinadnsng_noipv6", "xraylite_chinadnsng_chnfirst", "xraylite_chinadnsng_reuseport", "xraylite_chinadnsng_noip", "xraylite_doh_via_proxy", "xraylite_doh_ecs"];
 	var params_base64_a = ["xraylite_dnsmasq", "xraylite_wan_white_ip", "xraylite_wan_white_domain", "xraylite_wan_black_ip", "xraylite_wan_black_domain", "xraylite_online_links"];
 	var params_base64_b = ["xraylite_basic_password", "xraylite_basic_custom"];
@@ -805,7 +805,7 @@ function xl_conf_node2obj(node_sel) {
 	//alert(1)
 	var p = "xraylite_conf";
 	var obj = {};
-	var params2 = ["password", "v2ray_json", "server", "port", "password", "v2ray_uuid", "v2ray_alterid", "v2ray_protocol", "v2ray_security", "v2ray_network", "v2ray_headtype_tcp", "v2ray_headtype_kcp",  "v2ray_serviceName","v2ray_network_path", "v2ray_xhttp_mode", "v2ray_xhttp_extra", "v2ray_network_host", "v2ray_network_tlshost", "v2ray_network_flow","allowinsecure","fragment","v2ray_mux_enable", "v2ray_network_security", "v2ray_mux_concurrency", "v2ray_use_json", "trojan_binary", "trojan_network", "trojan_sni","fingerprint","xray_publicKey","xray_shortId"];
+	var params2 = ["password", "v2ray_json", "server", "port", "password", "v2ray_uuid", "v2ray_alterid", "v2ray_protocol", "v2ray_security", "v2ray_network", "v2ray_headtype_tcp", "v2ray_headtype_kcp",  "v2ray_serviceName","v2ray_network_path", "v2ray_xhttp_mode", "v2ray_xhttp_extra", "v2ray_network_host", "v2ray_network_tlshost", "v2ray_network_flow","allowinsecure","fragment","v2ray_mux_enable", "v2ray_network_security", "v2ray_mux_concurrency", "v2ray_use_json", "trojan_binary", "trojan_network", "trojan_sni","fingerprint","xray_publicKey","xray_shortId","kind","lb_strategy","lb_members"];
 
 	for (var i = 0; i < params2.length; i++) {
 		obj["xraylite_basic_" + params2[i]] = db_xraylite[p + "_" + params2[i] + "_" + node_sel] || "";
@@ -995,7 +995,7 @@ function getAllConfigs() {
 			obj["method"] = db_xraylite[p + "_method_" + field];
 		}
 
-		var params = ["password", "group", "v2ray_uuid", "v2ray_alterid", "v2ray_protocol", "v2ray_security", "v2ray_network", "v2ray_headtype_tcp", "v2ray_headtype_kcp", "v2ray_serviceName", "v2ray_network_path", "v2ray_xhttp_mode", "v2ray_xhttp_extra", "v2ray_network_host", "v2ray_network_tlshost" ,"trojan_sni", "trojan_binary", "trojan_network", "v2ray_network_flow", "v2ray_network_security", "v2ray_mux_concurrency", "v2ray_json", "v2ray_use_json", "v2ray_mux_enable","allowinsecure","fragment","fingerprint", "xray_publicKey","xray_shortId"];
+		var params = ["password", "group", "v2ray_uuid", "v2ray_alterid", "v2ray_protocol", "v2ray_security", "v2ray_network", "v2ray_headtype_tcp", "v2ray_headtype_kcp", "v2ray_serviceName", "v2ray_network_path", "v2ray_xhttp_mode", "v2ray_xhttp_extra", "v2ray_network_host", "v2ray_network_tlshost" ,"trojan_sni", "trojan_binary", "trojan_network", "v2ray_network_flow", "v2ray_network_security", "v2ray_mux_concurrency", "v2ray_json", "v2ray_use_json", "v2ray_mux_enable","allowinsecure","fragment","fingerprint", "xray_publicKey","xray_shortId","kind","lb_strategy","lb_members"];
 		for (var i = 0; i < params.length; i++) {
 			var ofield = p + "_" + params[i] + "_" + field;
 			if (typeof db_xraylite[p + "_name_" + field] == "undefined") {
@@ -1420,8 +1420,10 @@ function refresh_html() {
 	for (var field in confs) {
 		var c = confs[field];
 		html = html + '<tr style="height:40px">';
-		html = html + '<td style="width:150px;text-align:left;" id="xl_node_name_' + c["node"] + '">' + c["name"] + '</td>';
-		html = html + '<td style="width:120px;text-align:left;" id="xl_node_server_' + c["node"] + '"> ' + c["server"] + '</td>';
+		var is_lb = (c["kind"] == "lb");
+		html = html + '<td style="width:28px;text-align:center;"><input type="checkbox" class="xl_lb_pick" value="' + c["node"] + '" ' + (is_lb ? 'disabled' : '') + '></td>';
+		html = html + '<td style="width:150px;text-align:left;" id="xl_node_name_' + c["node"] + '">' + (is_lb ? '<font color="#FFCC00">[负载均衡] </font>' : '') + c["name"] + '</td>';
+		html = html + '<td style="width:120px;text-align:left;" id="xl_node_server_' + c["node"] + '"> ' + (is_lb ? 'lb-' + c["node"] + ' (' + ((c["lb_members"] || "").split(",").length) + '节点)' : c["server"]) + '</td>';
 		html = html + '<td id="xl_node_port_' + c["node"] + '" style="width:61px;">' + c["port"] + '</td>';
 		html = html + '<td id="xl_node_webtest_' + c["node"] + '" style="width:86px;text-align:center;">' + c["webtest"] + '</td>';
 		html = html + '<td style="width:33px;">'
@@ -1501,13 +1503,85 @@ function apply_this_xl_node(s) { //应用此节点
 	setTimeout("save();", 500);
 }
 
+var LB_STRATEGIES = ["leastPing", "leastLoad", "roundRobin", "random"];
+
+function lbSelected() {
+	var out = [];
+	$("input.xl_lb_pick:checked").each(function(){ out.push($(this).val()); });
+	return out;
+}
+
+function openLbDialog(id) {
+	var all = getAllConfigs();
+	var normal = [], chosen0 = lbSelected();
+	for (var f in all) {
+		var c = all[f];
+		if (c.kind == "lb") continue;
+		var proto = (c.v2ray_protocol || "").toLowerCase();
+		var isTrojan = (db_xraylite["xraylite_conf_type_" + f] == "4" && String(db_xraylite["xraylite_conf_trojan_binary_" + f] || "Trojan").indexOf("Trojan-Go") < 0);
+		var isVless = (proto == "vless" && db_xraylite["xraylite_conf_v2ray_use_json_" + f] != "1");
+		if (isVless || isTrojan) normal.push({id: f, name: c.name});
+	}
+	if (!id && chosen0.length < 2) { alert("请先勾选 2-8 个 VLESS/Trojan 节点！"); return; }
+	var editing = !!id;
+	var members0 = editing ? String(db_xraylite["xraylite_conf_lb_members_" + id] || "").split(",") : chosen0;
+	var box = $("#xl_lb_members");
+	box.empty();
+	for (var i = 0; i < normal.length; i++) {
+		box.append('<label style="display:inline-block;width:48%;margin:2px 0;"><input type="checkbox" class="xl_lb_member" value="' + normal[i].id + '" ' + (members0.indexOf(normal[i].id) >= 0 ? 'checked' : '') + '/> ' + normal[i].name + '</label>');
+	}
+	$("#xl_lb_id").val(id || "");
+	$("#xl_lb_name").val(editing ? String(db_xraylite["xraylite_conf_name_" + id] || "").replace(/^负载均衡-/, "") : String(Object.keys(all).length + 1));
+	$("#xl_lb_strategy").val(editing ? (db_xraylite["xraylite_conf_lb_strategy_" + id] || "leastPing") : "leastPing");
+	$("#xl_lb_dialog").show();
+}
+
+function saveLbNode() {
+	var id = $("#xl_lb_id").val();
+	var name = "负载均衡-" + $.trim($("#xl_lb_name").val());
+	var strategy = $("#xl_lb_strategy").val();
+	var members = [];
+	$("input.xl_lb_member:checked").each(function(){ members.push($(this).val()); });
+	if (name.length <= 5 || name.length > 96) { alert("名称长度需在 1-91 个字符之间！"); return; }
+	if (members.length < 2 || members.length > 8) { alert("请选择 2-8 个成员节点！"); return; }
+	var dup = {};
+	for (var i = 0; i < members.length; i++) { if (dup[members[i]]) { alert("成员节点不能重复！"); return; } dup[members[i]] = 1; }
+	var nid = id;
+	if (!nid) {
+		var all = getAllConfigs(); var mx = 0;
+		for (var f in all) { var n = parseInt(f); if (!isNaN(n) && n > mx) mx = n; }
+		nid = String(mx + 1);
+	}
+	var ns = {};
+	ns["xraylite_conf_name_" + nid] = Base64.encode(name);
+	ns["xraylite_conf_kind_" + nid] = "lb";
+	ns["xraylite_conf_lb_strategy_" + nid] = strategy;
+	ns["xraylite_conf_lb_members_" + nid] = members.join(",");
+	ns["xraylite_conf_type_" + nid] = "3";
+	$.ajax({
+		url: '/applydb.cgi?use_rm=0&p=xraylite_conf',
+		contentType: "application/x-www-form-urlencoded",
+		dataType: "text",
+		data: $.param(ns),
+		success: function(){ $("#xl_lb_dialog").hide(); refresh_table(); },
+		error: function(){ alert("保存失败！"); }
+	});
+}
+
 function remove_conf_table(o) { //删除节点功能
 	var id = $(o).attr("id");
 	var ids = id.split("_");
 	var p = "xraylite_conf";
+	// 被负载均衡节点引用的成员不可删除
+	for (var f in db_xraylite) {
+		if (f.indexOf("xraylite_conf_lb_members_") === 0 && String(db_xraylite[f]).split(",").indexOf(ids[ids.length - 1]) >= 0) {
+			alert("该节点正被负载均衡节点使用，请先编辑或删除对应的负载均衡节点！");
+			return false;
+		}
+	}
 	id = ids[ids.length - 1];
 	var ns = {};
-	var params = ["name", "server", "server_ip", "port", "password", "ping", "webtest", "group", "v2ray_uuid", "v2ray_alterid", "v2ray_protocol", "v2ray_security", "v2ray_network", "v2ray_headtype_tcp", "v2ray_headtype_kcp","v2ray_serviceName","v2ray_network_path", "v2ray_xhttp_mode", "v2ray_xhttp_extra", "v2ray_network_host", "v2ray_network_tlshost","v2ray_network_flow", "v2ray_network_security", "v2ray_mux_concurrency", "v2ray_json", "v2ray_use_json", "v2ray_mux_enable","allowinsecure","fragment", "type","trojan_sni","trojan_binary", "trojan_network","fingerprint","xray_publicKey", "xray_shortId"];
+	var params = ["name", "server", "server_ip", "port", "password", "ping", "webtest", "group", "kind", "lb_strategy", "lb_members", "v2ray_uuid", "v2ray_alterid", "v2ray_protocol", "v2ray_security", "v2ray_network", "v2ray_headtype_tcp", "v2ray_headtype_kcp","v2ray_serviceName","v2ray_network_path", "v2ray_xhttp_mode", "v2ray_xhttp_extra", "v2ray_network_host", "v2ray_network_tlshost","v2ray_network_flow", "v2ray_network_security", "v2ray_mux_concurrency", "v2ray_json", "v2ray_use_json", "v2ray_mux_enable","allowinsecure","fragment", "type","trojan_sni","trojan_binary", "trojan_network","fingerprint","xray_publicKey", "xray_shortId"];
 	for (var i = 0; i < params.length; i++) {
 		ns[p + "_" + params[i] + "_" + id] = "";
 	}
@@ -1532,6 +1606,7 @@ function edit_conf_table(o) { //编辑节点功能，显示编辑面板
 	confs = getAllConfigs();
 	id = ids[ids.length - 1];
 	var c = confs[id];
+	if (c && c.kind == "lb") { openLbDialog(id); return; }
 	var params1_base64 = ["password"];
 	var params1_check = ["v2ray_use_json", "v2ray_mux_enable","allowinsecure","fragment"];
 	var params1_input = ["name", "server", "port", "v2ray_uuid", "v2ray_alterid", "v2ray_protocol", "v2ray_security", "v2ray_network", "v2ray_headtype_tcp", "v2ray_headtype_kcp","v2ray_serviceName", "v2ray_network_path", "v2ray_xhttp_mode", "v2ray_xhttp_extra", "v2ray_network_host", "v2ray_network_tlshost", "v2ray_network_flow", "v2ray_network_security", "v2ray_mux_concurrency", "trojan_sni", "fingerprint", "xray_publicKey", "xray_shortId"];
@@ -3402,6 +3477,9 @@ function set_cron(action) {
 													</th>
 													<td>
 														<input type="text" name="xraylite_basic_xray_shortId" id="xraylite_basic_xray_shortId" class="input_xl_table" style="width:300px;" placeholder="没有请留空" maxlength="300" value=""/>
+<input type="hidden" id="xraylite_basic_kind" name="xraylite_basic_kind" value=""/>
+<input type="hidden" id="xraylite_basic_lb_strategy" name="xraylite_basic_lb_strategy" value=""/>
+<input type="hidden" id="xraylite_basic_lb_members" name="xraylite_basic_lb_members" value=""/>
 													</td>
 												</tr>
 												<tr id="v2ray_network_tlshost_basic_tr" style="display: none;">
@@ -3496,11 +3574,21 @@ function set_cron(action) {
 												</tr>
 											</table>
 										</div>
-										<!-- 节点面板 -->
+										<div id="xl_lb_dialog" style="display:none;position:fixed;top:15%;left:50%;transform:translateX(-50%);width:min(620px,92vw);background:#2b3d47;border:1px solid #667d88;z-index:9999;padding:16px;">
+	<h3 style="margin:0 0 10px;">负载均衡节点</h3>
+	<input type="hidden" id="xl_lb_id">
+	<div style="margin:6px 0;">名称前缀：负载均衡-<input id="xl_lb_name" type="text" maxlength="91" style="width:220px;"/></div>
+	<div style="margin:6px 0;">调度策略：<select id="xl_lb_strategy" class="input_option"><option value="leastPing">最低延迟（推荐）</option><option value="leastLoad">最低负载</option><option value="roundRobin">轮询</option><option value="random">随机</option></select></div>
+	<div style="margin:6px 0;">成员节点（2-8 个）：<div id="xl_lb_members" style="margin-top:4px;max-height:220px;overflow:auto;"></div></div>
+	<div style="margin-top:12px;"><input type="button" class="button_gen" value="保存" onclick="saveLbNode();"/>&nbsp;<input type="button" class="button_gen" value="关闭" onclick="$('#xl_lb_dialog').hide();"/></div>
+	<p style="color:#FFCC00;margin:8px 0 0;">按新连接分配成员，单条连接不会叠加带宽；成员出口地区不同时请勿混用敏感站点。</p>
+</div>
+<!-- 节点面板 -->
 										<div id="xl_node_list_table_th" style="display: none; height:40px;margin:-1px 0px 0px 0px">
 											<table style="margin:-1px 0px 0px 0px;table-layout:fixed;" width="100%" border="1" align="center" cellpadding="4" cellspacing="0" bordercolor="#6b8fa3" class="FormTable1">
 												<tr height="40px">
-													<th style="width:150px;"><a class="hintstyle" href="javascript:void(0);" onclick="openssHint(17)">节点名称</a></th>
+													<th style="width:28px;">选</th>
+<th style="width:150px;"><a class="hintstyle" href="javascript:void(0);" onclick="openssHint(17)">节点名称</a></th>
 													<th style="width:120px;"><a class="hintstyle" href="javascript:void(0);" onclick="openssHint(18)">服务器地址</a></th>
 													<th style="width:61px;">端口</th>
 													<th style="width:86px;"><a class="hintstyle" href="javascript:void(0);" onclick="openssHint(19)">延迟评分</a></th>
@@ -3514,7 +3602,8 @@ function set_cron(action) {
 											<div id="xl_node_list_table_main" style="width:748px;">
 												<table id="xl_node_list_table" style="margin:-1px 0px 0px 0px;" width="100%" border="1" align="center" cellpadding="4" cellspacing="0" bordercolor="#6b8fa3" class="FormTable1">
 													<tr id="hide_when_folw" height="40px" style="display: none;">
-														<th style="width:150px;"><a class="hintstyle" href="javascript:void(0);" onclick="openssHint(17)">节点名称</a></th>
+														<th style="width:28px;">选</th>
+<th style="width:150px;"><a class="hintstyle" href="javascript:void(0);" onclick="openssHint(17)">节点名称</a></th>
 														<th style="width:120px;"><a class="hintstyle" href="javascript:void(0);" onclick="openssHint(18)">服务器地址</a></th>
 														<th style="width:61px;">端口</th>
 														<th style="width:86px;"><a class="hintstyle" href="javascript:void(0);" onclick="openssHint(19)">延迟评分</a></th>
@@ -3546,6 +3635,7 @@ function set_cron(action) {
 													<td>
 														<div id="node_return_button" class="apply_gen" style="margin-left: 188px;;float: left;">
 															<input id="add_xl_node" class="button_gen" onClick="Add_profile()" type="button" value="添加节点"/>
+																	<input id="xl_lb_create" class="button_gen" onClick="openLbDialog()" type="button" value="负载均衡" title="勾选 2-8 个 VLESS/Trojan 节点创建负载均衡节点"/>
 														</div>
 													</td>
 												</tr>

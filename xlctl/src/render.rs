@@ -623,6 +623,116 @@ fn render_xray(s: &Store, scope: Scope, profile: &Profile) -> Result<Value, Stri
     }
 }
 
+/// Load-balance node (kind=lb): render one outbound per member node and add
+/// Xray's native balancer + observatory. Members are ordinary VLESS/Trojan nodes.
+fn render_lb(s: &Store, profile: &Profile) -> Result<Value, String> {
+    let strategy = {
+        let v = get(s, Scope::Runtime, "lb_strategy");
+        if v.is_empty() { "leastPing".to_string() } else { v }
+    };
+    match strategy.as_str() {
+        "leastPing" | "leastLoad" | "roundRobin" | "random" => {}
+        other => return Err(format!("unsupported lb strategy: {}", other)),
+    }
+
+    let members_raw = get(s, Scope::Runtime, "lb_members");
+    let members: Vec<String> = members_raw
+        .split(|c| c == ',' || c == ' ' || c == '\t')
+        .map(|x| x.trim().to_string())
+        .filter(|x| !x.is_empty())
+        .collect();
+    if members.len() < 2 {
+        return Err(format!("lb node needs at least 2 members, got {}", members.len()));
+    }
+    if members.len() > 8 {
+        return Err(format!("lb node supports at most 8 members, got {}", members.len()));
+    }
+
+    let mut tags: Vec<String> = Vec::with_capacity(members.len());
+    let mut outbounds: Vec<Value> = Vec::with_capacity(members.len());
+    for (i, nu) in members.iter().enumerate() {
+        if get(s, Scope::Node(nu), "kind") == "lb" {
+            return Err(format!("lb member {} is itself a lb node", nu));
+        }
+        let ty = get(s, Scope::Node(nu), "type");
+        let has_trojan = !get(s, Scope::Node(nu), "trojan_binary").is_empty();
+        let mut cfg = if ty == "4" || (ty.is_empty() && has_trojan) {
+            if get(s, Scope::Node(nu), "trojan_binary").starts_with("Trojan-Go") {
+                return Err(format!("lb member {} is Trojan-Go (not supported)", nu));
+            }
+            render_trojan(s, Scope::Node(nu), profile)?
+        } else if ty == "3" || ty.is_empty() {
+            if get(s, Scope::Node(nu), "v2ray_use_json") == "1" {
+                return Err(format!("lb member {} uses custom JSON (not supported)", nu));
+            }
+            let proto = get(s, Scope::Node(nu), "v2ray_protocol");
+            if proto != "vless" {
+                return Err(format!("lb member {} protocol {} (only vless/trojan)", nu, proto));
+            }
+            render_xray_standard(s, Scope::Node(nu), profile)?
+        } else {
+            return Err(format!("lb member {} has unsupported type {}", nu, ty));
+        };
+        let arr = match cfg.get_mut("outbounds") {
+            Some(Value::Array(a)) => a,
+            _ => return Err(format!("lb member {} rendered no outbounds", nu)),
+        };
+        let first = arr.first_mut().ok_or_else(|| format!("lb member {} rendered empty outbounds", nu))?;
+        let tag = format!("lb-{}", i);
+        if let Some(obj) = first.as_object_mut() {
+            obj.insert("tag".into(), Value::String(tag.clone()));
+        }
+        // fragment outbound is a helper for a single outbound; it is not a balancer member.
+        let member_out = first.clone();
+        tags.push(tag);
+        outbounds.push(member_out);
+    }
+
+    let inbound_tags: Vec<String> = match profile {
+        Profile::Runtime => vec!["in-socks".into(), "in-redir".into()],
+        Profile::Webtest { .. } => vec!["webtest-socks".into()],
+    };
+    let probe_interval = match profile {
+        Profile::Runtime => "15s",
+        Profile::Webtest { .. } => "3s",
+    };
+    let strategy_type = match profile {
+        Profile::Runtime => strategy,
+        // Webtest of a lb node is not used; keep leastPing for a valid config.
+        Profile::Webtest { .. } => "leastPing".to_string(),
+    };
+    let (inbound_val, log_val) = match profile {
+        Profile::Runtime => (runtime_inbounds(), runtime_log()),
+        Profile::Webtest { port, log_path } => (
+            Value::Array(vec![webtest_inbound(*port)]),
+            json!({"access": "/dev/null", "error": log_path, "loglevel": "debug"}),
+        ),
+    };
+    Ok(json!({
+        "log": log_val,
+        "inbounds": inbound_val,
+        "outbounds": outbounds,
+        "routing": {
+            "domainStrategy": "AsIs",
+            "balancers": [{
+                "tag": "balancer-main",
+                "selector": tags,
+                "strategy": { "type": strategy_type }
+            }],
+            "rules": [{
+                "type": "field",
+                "inboundTag": inbound_tags,
+                "balancerTag": "balancer-main"
+            }]
+        },
+        "observatory": {
+            "subjectSelector": tags,
+            "probeURL": "https://www.gstatic.com/generate_204",
+            "probeInterval": probe_interval
+        }
+    }))
+}
+
 fn normalize_trojan_path(raw: &str) -> String {
     if raw.is_empty() {
         return String::new();
@@ -754,6 +864,9 @@ fn render_trojango(s: &Store, scope: Scope, profile: &Profile) -> Result<Value, 
 }
 
 pub fn render_runtime(s: &Store) -> Result<Value, String> {
+    if get(s, Scope::Runtime, "kind") == "lb" {
+        return render_lb(s, &Profile::Runtime);
+    }
     let mut ty = s.get("xraylite_basic_type");
     if ty.trim().is_empty() {
         let trojan_bin = s.get("xraylite_basic_trojan_binary");
@@ -779,8 +892,12 @@ pub fn render_runtime(s: &Store) -> Result<Value, String> {
 /// Render runtime config with an explicit kind (`auto`, `xray`, `trojan`, `trojango`).
 pub fn render_runtime_with_kind(s: &Store, kind: &str) -> Result<Value, String> {
     let profile = Profile::Runtime;
+    if get(s, Scope::Runtime, "kind") == "lb" {
+        return render_lb(s, &profile);
+    }
     match kind {
         "auto" => render_runtime(s),
+        "lb" => render_lb(s, &profile),
         "xray" => render_xray(s, Scope::Runtime, &profile),
         "trojan" => render_trojan(s, Scope::Runtime, &profile),
         "trojango" => render_trojango(s, Scope::Runtime, &profile),
@@ -914,6 +1031,91 @@ mod tests {
         assert_eq!(cfg["observatory"]["probeInterval"], "3s");
         assert_eq!(cfg["outbounds"].as_array().unwrap().len(), 2);
         assert_eq!(cfg["inbounds"][0]["port"], 24001);
+    }
+
+    fn lb_member_pairs() -> Vec<(&'static str, &'static str)> {
+        vec![
+            ("xraylite_conf_type_1", "3"),
+            ("xraylite_conf_v2ray_protocol_1", "vless"),
+            ("xraylite_conf_v2ray_use_json_1", "0"),
+            ("xraylite_conf_server_1", "1.1.1.1"),
+            ("xraylite_conf_port_1", "443"),
+            ("xraylite_conf_v2ray_uuid_1", "uuid-1"),
+            ("xraylite_conf_v2ray_network_1", "ws"),
+            ("xraylite_conf_v2ray_network_security_1", "tls"),
+            ("xraylite_conf_v2ray_network_host_1", "a.example.com"),
+            ("xraylite_conf_v2ray_network_path_1", "/ws"),
+            ("xraylite_conf_v2ray_mux_concurrency_1", "8"),
+            ("xraylite_conf_fragment_1", "0"),
+            ("xraylite_conf_type_2", "4"),
+            ("xraylite_conf_trojan_binary_2", "Trojan"),
+            ("xraylite_conf_v2ray_use_json_2", "0"),
+            ("xraylite_conf_server_2", "2.2.2.2"),
+            ("xraylite_conf_port_2", "443"),
+            ("xraylite_conf_trojan_sni_2", "b.example.com"),
+            ("xraylite_conf_v2ray_network_2", "tcp"),
+            ("xraylite_conf_v2ray_network_security_2", "tls"),
+            ("xraylite_conf_fragment_2", "0"),
+        ]
+    }
+
+    #[test]
+    fn lb_node_renders_balancer_and_observatory() {
+        let mut pairs = lb_member_pairs();
+        pairs.push(("xraylite_basic_kind", "lb"));
+        pairs.push(("xraylite_basic_lb_strategy", "leastLoad"));
+        pairs.push(("xraylite_basic_lb_members", "1,2"));
+        let s = store(&pairs);
+        let cfg = render_runtime(&s).unwrap();
+        assert_eq!(cfg["outbounds"].as_array().unwrap().len(), 2);
+        assert_eq!(cfg["outbounds"][0]["tag"], "lb-0");
+        assert_eq!(cfg["outbounds"][1]["tag"], "lb-1");
+        assert_eq!(cfg["outbounds"][0]["protocol"], "vless");
+        assert_eq!(cfg["outbounds"][1]["protocol"], "trojan");
+        let bal = &cfg["routing"]["balancers"][0];
+        assert_eq!(bal["tag"], "balancer-main");
+        assert_eq!(bal["selector"], json!(["lb-0", "lb-1"]));
+        assert_eq!(bal["strategy"]["type"], "leastLoad");
+        assert_eq!(cfg["routing"]["rules"][0]["balancerTag"], "balancer-main");
+        assert_eq!(cfg["observatory"]["subjectSelector"], json!(["lb-0", "lb-1"]));
+        assert_eq!(cfg["observatory"]["probeInterval"], "15s");
+    }
+
+    #[test]
+    fn lb_node_all_four_strategies() {
+        for strategy in ["leastPing", "leastLoad", "roundRobin", "random"] {
+            let mut pairs = lb_member_pairs();
+            pairs.push(("xraylite_basic_kind", "lb"));
+            pairs.push(("xraylite_basic_lb_strategy", strategy));
+            pairs.push(("xraylite_basic_lb_members", "1,2"));
+            let s = store(&pairs);
+            let cfg = render_runtime(&s).unwrap();
+            assert_eq!(cfg["routing"]["balancers"][0]["strategy"]["type"], strategy);
+        }
+    }
+
+    #[test]
+    fn lb_node_rejects_bad_members() {
+        let mut pairs = lb_member_pairs();
+        pairs.push(("xraylite_basic_kind", "lb"));
+        pairs.push(("xraylite_basic_lb_members", "1"));
+        let s = store(&pairs);
+        assert!(render_runtime(&s).is_err());
+
+        let mut pairs = lb_member_pairs();
+        pairs.push(("xraylite_basic_kind", "lb"));
+        pairs.push(("xraylite_basic_lb_members", "1,9"));
+        pairs.push(("xraylite_conf_type_9", "3"));
+        pairs.push(("xraylite_conf_v2ray_protocol_9", "vmess"));
+        let s = store(&pairs);
+        assert!(render_runtime(&s).is_err());
+
+        let mut pairs = lb_member_pairs();
+        pairs.push(("xraylite_basic_kind", "lb"));
+        pairs.push(("xraylite_basic_lb_strategy", "bogus"));
+        pairs.push(("xraylite_basic_lb_members", "1,2"));
+        let s = store(&pairs);
+        assert!(render_runtime(&s).is_err());
     }
 
     #[test]

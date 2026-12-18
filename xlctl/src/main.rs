@@ -143,7 +143,8 @@ fn cmd_render(args: &[String]) -> Result<(), String> {
             if webtest_node.is_some() {
                 Store::from_dbus("xraylite_conf_")
             } else {
-                Store::from_dbus("xraylite_basic_")
+                // lb rendering needs both basic_* (runtime) and conf_* (members).
+                Store::from_dbus("xraylite_")
             }
         }
     };

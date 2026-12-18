@@ -99,8 +99,8 @@ function browser_compatibility1(){
 
 function menu_hook() {
 	browser_compatibility1();
-	tabtitle[tabtitle.length - 1] = new Array("", "代理设置", "Xray本地聚合", "__INHERIT__");
-	tablink[tablink.length - 1] = new Array("", "Module_xraylite.asp", "Module_xraylite_aggregate.asp");
+	tabtitle[tabtitle.length - 1] = new Array("", "代理设置", "__INHERIT__");
+	tablink[tablink.length - 1] = new Array("", "Module_xraylite.asp");
 }
 
 function done_validating(action) {
